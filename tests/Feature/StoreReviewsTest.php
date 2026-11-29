@@ -247,4 +247,42 @@ class StoreReviewsTest extends TestCase
         $this->assertSame(['test-device-1'], $service->targets);
         $this->assertDatabaseCount('store_offer_notification_recipients', 1);
     }
+
+    public function test_failed_interior_image_replacement_preserves_existing_images(): void
+    {
+        $directory = public_path('images/stores/interior');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+        $oldPath = 'images/stores/interior/test-'.\Illuminate\Support\Str::uuid().'.png';
+        file_put_contents(public_path($oldPath), 'existing image');
+        DB::table('store_interior_images')->insert(['store_id' => 101, 'image_path' => $oldPath]);
+        $before = glob($directory.'/*');
+
+        $service = new \App\Http\Services\StoresService();
+        $replace = new \ReflectionMethod($service, 'replaceInteriorImages');
+        $replace->setAccessible(true);
+        try {
+            try {
+                $replace->invoke($service, 101, [
+                    \Illuminate\Http\UploadedFile::fake()->image('new.png'),
+                    null,
+                ]);
+                $this->fail('Expected an invalid upload to fail');
+            } catch (\Error $exception) {
+                $this->assertFileExists(public_path($oldPath));
+                $this->assertDatabaseHas('store_interior_images', ['store_id' => 101, 'image_path' => $oldPath]);
+                $this->assertDatabaseCount('store_interior_images', 1);
+                $this->assertSame($before, glob($directory.'/*'));
+            }
+
+            $replace->invoke($service, 101, [\Illuminate\Http\UploadedFile::fake()->image('replacement.png')]);
+            $this->assertFileDoesNotExist(public_path($oldPath));
+            $this->assertDatabaseCount('store_interior_images', 1);
+            $this->assertFileExists(public_path(DB::table('store_interior_images')->value('image_path')));
+        } finally {
+            foreach (array_diff(glob($directory.'/*'), $before) as $file) {
+                @unlink($file);
+            }
+            @unlink(public_path($oldPath));
+        }
+    }
 }
