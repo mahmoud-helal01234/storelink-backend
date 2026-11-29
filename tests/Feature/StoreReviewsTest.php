@@ -393,4 +393,40 @@ class StoreReviewsTest extends TestCase
         $this->deleteJson('/api/store/branches/1')->assertOk()->assertJsonPath('status', false);
         $this->assertDatabaseHas('store_branches', ['id' => 1]);
     }
+
+    public function test_last_scheduled_offer_branch_cannot_be_deleted_and_message_is_localized(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        $offerId = $this->postJson('/api/store/offers', array_replace($payload, [
+            'starts_at' => now()->addDay()->toDateTimeString(),
+            'ends_at' => now()->addDays(3)->toDateTimeString(),
+        ]))->assertOk()->json('data.id');
+
+        foreach (['en' => 'This branch cannot be deleted because it is the last participating branch in a scheduled offer. Please add another branch to the offer or delete the offer first.', 'ar' => 'لا يمكن حذف هذا الفرع لأنه آخر فرع مشارك في عرض مجدول. يرجى إضافة فرع آخر إلى العرض أو حذف العرض أولاً.'] as $language => $message) {
+            $this->deleteJson('/api/store/branches/1', [], ['Accept-Language' => $language])
+                ->assertOk()->assertExactJson(['status' => false, 'data' => null, 'message' => $message]);
+            $this->assertDatabaseHas('store_branches', ['id' => 1]);
+            $this->assertDatabaseHas('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 1]);
+        }
+        $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_deleting_one_of_multiple_branches_in_scheduled_offer_is_allowed(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        DB::table('store_branches')->insert(['id' => 3, 'store_id' => 101]);
+        $offerId = $this->postJson('/api/store/offers', array_replace($payload, [
+            'branches' => [1, 3],
+            'starts_at' => now()->addDay()->toDateTimeString(),
+            'ends_at' => now()->addDays(3)->toDateTimeString(),
+        ]))->assertOk()->json('data.id');
+
+        $this->deleteJson('/api/store/branches/1')->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseMissing('store_branches', ['id' => 1]);
+        $this->assertDatabaseMissing('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 1]);
+        $this->assertDatabaseHas('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 3]);
+        $this->deleteJson('/api/store/branches/3')->assertOk()->assertJsonPath('status', false);
+    }
 }

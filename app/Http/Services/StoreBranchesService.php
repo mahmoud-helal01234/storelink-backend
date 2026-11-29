@@ -51,15 +51,18 @@ class StoreBranchesService
             }
 
             $now = now();
-            $blocksDeletion = StoreOffer::where('store_id', $storeId)
-                ->where('starts_at', '<=', $now)
+            $blockingOffer = StoreOffer::where('store_id', $storeId)
                 ->where('ends_at', '>=', $now)
                 ->whereHas('branches', fn ($query) => $query->where('store_branches.id', $branch->id))
                 ->has('branches', '=', 1)
-                ->exists();
+                ->orderBy('starts_at')
+                ->first();
 
-            if ($blocksDeletion) {
-                throw new HttpResponseException($this->apiResponse(null, false, __('validation.last_active_offer_branch')));
+            if ($blockingOffer !== null) {
+                $message = $blockingOffer->starts_at->gt($now)
+                    ? 'validation.last_scheduled_offer_branch'
+                    : 'validation.last_active_offer_branch';
+                throw new HttpResponseException($this->apiResponse(null, false, __($message)));
             }
 
             $branch->delete();
