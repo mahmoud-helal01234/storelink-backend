@@ -36,7 +36,7 @@ class StoreReviewsTest extends TestCase
         $db->statement('CREATE TABLE categories (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)');
         $db->statement('CREATE TABLE store_category (store_id INTEGER, category_id INTEGER)');
         $db->statement('CREATE TABLE store_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, category_id INTEGER, name_ar TEXT, name_en TEXT, image TEXT, details_ar TEXT, details_en TEXT, starts_at TEXT, ends_at TEXT, offer_type TEXT, display_value NUMERIC, created_at TEXT, updated_at TEXT)');
-        $db->statement('CREATE TABLE store_offer_branches (store_offer_id INTEGER, store_branch_id INTEGER, PRIMARY KEY(store_offer_id, store_branch_id))');
+        $db->statement('CREATE TABLE store_offer_branches (store_offer_id INTEGER, store_branch_id INTEGER, PRIMARY KEY(store_offer_id, store_branch_id), FOREIGN KEY(store_offer_id) REFERENCES store_offers(id) ON DELETE CASCADE, FOREIGN KEY(store_branch_id) REFERENCES store_branches(id) ON DELETE CASCADE)');
         $db->statement('CREATE TABLE store_offer_interactions (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_offer_id, visitor_id, event))');
         $db->statement('CREATE TABLE store_offer_notification_recipients (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, sent_at TEXT, UNIQUE(store_offer_id, client_id))');
         $db->statement('CREATE TABLE store_activity_events (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT)');
@@ -338,5 +338,59 @@ class StoreReviewsTest extends TestCase
         $this->postJson('/api/client/store/101/review', ['rating' => 2])->assertOk();
         $this->getJson('/api/store?search=Light')->assertOk()
             ->assertJsonPath('data.0.is_following', false)->assertJsonPath('data.0.my_rating', 2);
+    }
+
+    public function test_last_active_offer_branch_cannot_be_deleted_and_message_is_localized(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        $offerId = $this->postJson('/api/store/offers', $payload)->assertOk()->json('data.id');
+
+        foreach (['en' => 'This branch cannot be deleted because it is the last participating branch in an active offer. Please add another branch to the offer or delete the offer first.', 'ar' => 'لا يمكن حذف هذا الفرع لأنه آخر فرع مشارك في عرض سارٍ. يرجى إضافة فرع آخر إلى العرض أو حذف العرض أولاً.'] as $language => $message) {
+            $this->deleteJson('/api/store/branches/1', [], ['Accept-Language' => $language])
+                ->assertOk()->assertExactJson(['status' => false, 'data' => null, 'message' => $message]);
+            $this->assertDatabaseHas('store_branches', ['id' => 1]);
+            $this->assertDatabaseHas('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 1]);
+        }
+        $this->getJson('/api/store/offers')->assertOk()->assertJsonPath('data.0.branches.0.id', 1);
+    }
+
+    public function test_deleting_one_of_multiple_participating_branches_preserves_active_offer(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        DB::table('store_branches')->insert(['id' => 3, 'store_id' => 101]);
+        $offerId = $this->postJson('/api/store/offers', array_replace($payload, ['branches' => [1, 3]]))->assertOk()->json('data.id');
+
+        $this->deleteJson('/api/store/branches/1')->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseMissing('store_branches', ['id' => 1]);
+        $this->assertDatabaseMissing('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 1]);
+        $this->assertDatabaseHas('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 3]);
+        $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(1, 'data');
+        $this->deleteJson('/api/store/branches/3')->assertOk()->assertJsonPath('status', false);
+    }
+
+    public function test_expired_offer_does_not_block_branch_deletion(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        $offerId = $this->postJson('/api/store/offers', array_replace($payload, [
+            'starts_at' => now()->subDays(3)->toDateTimeString(),
+            'ends_at' => now()->subDay()->toDateTimeString(),
+        ]))->assertOk()->json('data.id');
+        $this->deleteJson('/api/store/branches/1')->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseMissing('store_branches', ['id' => 1]);
+        $this->assertDatabaseHas('store_offers', ['id' => $offerId]);
+    }
+
+    public function test_any_active_offer_with_only_that_branch_blocks_deletion(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        DB::table('store_branches')->insert(['id' => 3, 'store_id' => 101]);
+        $this->postJson('/api/store/offers', array_replace($payload, ['branches' => [1, 3]]))->assertOk();
+        $this->postJson('/api/store/offers', $payload)->assertOk();
+        $this->deleteJson('/api/store/branches/1')->assertOk()->assertJsonPath('status', false);
+        $this->assertDatabaseHas('store_branches', ['id' => 1]);
     }
 }

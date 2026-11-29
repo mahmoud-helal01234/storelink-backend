@@ -4,7 +4,10 @@ namespace App\Http\Services;
 
 use App\Http\Traits\LoggedInUserTrait;
 use App\Http\Traits\ResponsesTrait;
+use App\Models\Store;
 use App\Models\StoreBranch;
+use App\Models\StoreOffer;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Exceptions\HttpResponseException;
 
 class StoreBranchesService
@@ -37,11 +40,29 @@ class StoreBranchesService
 
     public function delete($id)
     {
-        $branch = StoreBranch::where('store_id', $this->getLoggedInUser()->id)->find($id);
-        if ($branch === null) {
-            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
-        }
+        $storeId = $this->getLoggedInUser()->id;
 
-        $branch->delete();
+        DB::transaction(function () use ($id, $storeId) {
+            // Shared with offer creation/update to serialize participating branch changes.
+            Store::whereKey($storeId)->lockForUpdate()->firstOrFail();
+            $branch = StoreBranch::where('store_id', $storeId)->find($id);
+            if ($branch === null) {
+                throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+            }
+
+            $now = now();
+            $blocksDeletion = StoreOffer::where('store_id', $storeId)
+                ->where('starts_at', '<=', $now)
+                ->where('ends_at', '>=', $now)
+                ->whereHas('branches', fn ($query) => $query->where('store_branches.id', $branch->id))
+                ->has('branches', '=', 1)
+                ->exists();
+
+            if ($blocksDeletion) {
+                throw new HttpResponseException($this->apiResponse(null, false, __('validation.last_active_offer_branch')));
+            }
+
+            $branch->delete();
+        });
     }
 }
