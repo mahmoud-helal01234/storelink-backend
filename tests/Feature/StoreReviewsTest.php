@@ -18,6 +18,7 @@ class StoreReviewsTest extends TestCase
             'database.default' => 'sqlite',
             'database.connections.sqlite.database' => ':memory:',
             'database.connections.sqlite.url' => null,
+            'jwt.secret' => bin2hex(random_bytes(32)),
             'auth.guards.authenticate.driver' => 'session',
             'auth.guards.authenticate-clients.driver' => 'session',
         ]);
