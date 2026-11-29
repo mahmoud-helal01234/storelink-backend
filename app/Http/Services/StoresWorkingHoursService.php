@@ -59,7 +59,7 @@ class StoresWorkingHoursService
                     'to' => $hours ? $hours->to : null,
                     'full_day' => $hours ? $hours->full_day : null,
                 ]);
-            }));
+            })->all());
         }
 
         return $stores;

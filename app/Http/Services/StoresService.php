@@ -240,16 +240,24 @@ class StoresService
         return $store->user_id;
     }
 
-    public function get($latitude = null, $longitude = null)
+    public function get($latitude = null, $longitude = null, $search = null)
     {
         $stores = Store::query()
-            ->with(['user', 'branches', 'interiorImages','workingHours'])
+            ->with(['user', 'branches', 'interiorImages'])
             ->withCount(['followers', 'reviews'])
             ->withAvg('reviews', 'rating');
 
         if (!$this->isLoggedInUserAdmin()) {
             $stores->whereHas('user', function ($query) {
                 $query->where('active', 1);
+            });
+        }
+
+        if ($search !== null && trim($search) !== '') {
+            $term = '%' . trim($search) . '%';
+            $stores->where(function ($query) use ($term) {
+                $query->where('stores.name_ar', 'like', $term)
+                    ->orWhere('stores.name_en', 'like', $term);
             });
         }
 
@@ -273,7 +281,7 @@ class StoresService
         $results = $stores->joinSub($nearestLocations, 'nearest_location', function ($join) {
             $join->on('stores.user_id', '=', 'nearest_location.store_id');
         })
-            ->select('stores.*', 'nearest_location.distance')
+            ->addSelect('nearest_location.distance')
             ->orderBy('nearest_location.distance')
             ->get();
 

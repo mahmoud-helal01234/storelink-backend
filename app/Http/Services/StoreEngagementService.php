@@ -46,7 +46,9 @@ class StoreEngagementService
     public function getFollowing()
     {
         $user = $this->requireClient();
-        return StoreFollower::with('store')
+        return StoreFollower::with(['store' => function ($query) {
+            $query->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating');
+        }])
             ->where('client_id', $user->id)
             ->orderByDesc('created_at')
             ->get();
@@ -60,7 +62,7 @@ class StoreEngagementService
             ['store_id' => $store->user_id, 'client_id' => $user->id],
             ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]
         );
-        return $review->load('client:id,name');
+        return $review->load('client:user_id,name');
     }
 
     public function getMyReviews()
@@ -75,7 +77,7 @@ class StoreEngagementService
     public function getStoreReviews($storeId)
     {
         $store = $this->getStore($storeId);
-        return StoreReview::with('user.client:id,name')
+        return StoreReview::with('client:user_id,name')
             ->where('store_id', $store->user_id)
             ->orderByDesc('created_at')
             ->get();
