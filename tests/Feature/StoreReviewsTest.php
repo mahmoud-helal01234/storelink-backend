@@ -285,4 +285,58 @@ class StoreReviewsTest extends TestCase
             @unlink(public_path($oldPath));
         }
     }
+
+    public function test_guest_store_engagement_has_boolean_false_and_null_rating(): void
+    {
+        $this->seedReviews();
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        foreach (['/api/store', '/api/store?lat=30&long=31', '/api/store?search=Light'] as $url) {
+            $stores = $this->getJson($url)->assertOk()->json('data');
+            foreach ($stores as $store) {
+                $this->assertSame(false, $store['is_following']);
+                $this->assertArrayHasKey('my_rating', $store);
+                $this->assertNull($store['my_rating']);
+            }
+        }
+    }
+
+    public function test_engagement_is_scoped_to_current_client_and_preserved_with_location(): void
+    {
+        $this->seedReviews();
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        $this->loginAs(201);
+        foreach (['/api/store', '/api/store?lat=30&long=31'] as $url) {
+            $stores = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('user_id');
+            $this->assertSame(true, $stores[101]['is_following']);
+            $this->assertSame(5, $stores[101]['my_rating']);
+            $this->assertSame(false, $stores[102]['is_following']);
+            $this->assertSame(2, $stores[102]['my_rating']);
+            $this->assertEquals(2, $stores[101]['reviews_count']);
+        }
+        $this->getJson('/api/client/following')->assertOk()
+            ->assertJsonPath('data.0.store.is_following', true)
+            ->assertJsonPath('data.0.store.my_rating', 5);
+        $this->loginAs(202);
+        $stores = collect($this->getJson('/api/store')->assertOk()->json('data'))->keyBy('user_id');
+        $this->assertSame(false, $stores[101]['is_following']);
+        $this->assertSame(3, $stores[101]['my_rating']);
+        $this->assertNull($stores[102]['my_rating']);
+        $this->loginAs(101);
+        $this->getJson('/api/store?search=Light')->assertOk()
+            ->assertJsonPath('data.0.is_following', false)
+            ->assertJsonPath('data.0.my_rating', null);
+    }
+
+    public function test_engagement_reflects_follow_unfollow_and_updated_rating(): void
+    {
+        $this->loginAs(201);
+        $this->postJson('/api/store/101/follow')->assertOk();
+        $this->postJson('/api/client/store/101/review', ['rating' => 4])->assertOk();
+        $this->getJson('/api/store?search=Light')->assertOk()
+            ->assertJsonPath('data.0.is_following', true)->assertJsonPath('data.0.my_rating', 4);
+        $this->deleteJson('/api/store/101/follow')->assertOk();
+        $this->postJson('/api/client/store/101/review', ['rating' => 2])->assertOk();
+        $this->getJson('/api/store?search=Light')->assertOk()
+            ->assertJsonPath('data.0.is_following', false)->assertJsonPath('data.0.my_rating', 2);
+    }
 }

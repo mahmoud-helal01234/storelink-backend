@@ -242,10 +242,15 @@ class StoresService
 
     public function get($latitude = null, $longitude = null, $search = null)
     {
+        $viewer = $this->getLoggedInUser();
+        $clientId = $viewer && $viewer->role === 'client' && (int) $viewer->active === 1
+            ? (int) $viewer->id : null;
+
         $stores = Store::query()
             ->with(['user', 'branches', 'interiorImages'])
             ->withCount(['followers', 'reviews'])
-            ->withAvg('reviews', 'rating');
+            ->withAvg('reviews', 'rating')
+            ->withClientEngagement($clientId);
 
         if (!$this->isLoggedInUserAdmin()) {
             $stores->whereHas('user', function ($query) {

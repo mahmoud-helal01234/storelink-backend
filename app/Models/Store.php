@@ -72,6 +72,25 @@ class Store extends Model
         return $this->hasMany(StoreReview::class, 'store_id', 'user_id');
     }
 
+    public function scopeWithClientEngagement($query, ?int $clientId)
+    {
+        if ($clientId === null) {
+            $query->selectRaw('0 as is_following, NULL as my_rating');
+        } else {
+            $query->withExists(['followers as is_following' => function ($followers) use ($clientId) {
+                $followers->where('users.id', $clientId);
+            }])->addSelect([
+                'my_rating' => StoreReview::query()
+                    ->select('rating')
+                    ->whereColumn('store_reviews.store_id', 'stores.user_id')
+                    ->where('client_id', $clientId)
+                    ->limit(1),
+            ]);
+        }
+
+        return $query->withCasts(['is_following' => 'boolean', 'my_rating' => 'integer']);
+    }
+
     public function offers()
     {
         return $this->hasMany(StoreOffer::class, 'store_id', 'user_id');
