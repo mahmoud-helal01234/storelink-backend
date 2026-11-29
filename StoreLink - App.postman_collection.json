@@ -37,6 +37,15 @@
           "response": []
         },
         {
+          "name": "Search stores by Arabic or English name",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store?search=Light"
+          },
+          "response": []
+        },
+        {
           "name": "Active store offer cards",
           "request": {
             "method": "GET",
