@@ -971,6 +971,25 @@
           "response": []
         },
         {
+          "name": "Update client location only",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/updateLocation",
+            "description": "Authenticated active client with completed profile. Both lat and long are required. Address is optional and retained if omitted. Other fields are not updated.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"lat\":30.0444,\"long\":31.2357,\"address\":\"Cairo, Egypt\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Notification list",
           "request": {
             "method": "GET",

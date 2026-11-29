@@ -180,6 +180,7 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
     Route::group(['middleware' => ['authenticate:client']], function () {
         Route::group(['middleware' => ['profile.completed']], function () {
             Route::post('client/me', 'ClientsController@me');
+            Route::post('client/updateLocation', 'ClientsController@updateLocation');
 
         });
     });

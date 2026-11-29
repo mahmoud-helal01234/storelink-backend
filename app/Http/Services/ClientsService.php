@@ -154,6 +154,12 @@ class ClientsService
     //     return ClientLoginResource::make($createdClient);
     // }
 
+    public function updateLocation(array $data)
+    {
+        $client = $this->getById($this->getLoggedInUser()->id);
+        $client->update($this->array_slice_assoc($data, ['lat', 'long', 'address']));
+    }
+
     public function updateProfile($request)
     {
 
