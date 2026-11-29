@@ -46,8 +46,9 @@ class StoreEngagementService
     public function getFollowing()
     {
         $user = $this->requireClient();
-        return StoreFollower::with(['store' => function ($query) {
-            $query->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating');
+        return StoreFollower::with(['store' => function ($query) use ($user) {
+            $query->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating')
+                ->withClientEngagement((int) $user->id);
         }])
             ->where('client_id', $user->id)
             ->orderByDesc('created_at')
