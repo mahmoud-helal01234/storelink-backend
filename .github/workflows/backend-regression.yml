@@ -35,6 +35,9 @@ jobs:
           php -l app/Http/Traits/FileUploadTrait.php
           php -l app/Http/Controllers/StoresController.php
           php -l app/Http/Requests/LocationRequest.php
+          php -l app/Http/Requests/Client/UpdateLocationRequest.php
+          php -l app/Http/Controllers/ClientsController.php
+          php -l app/Http/Services/ClientsService.php
           php -l tests/Feature/StoreReviewsTest.php
       - run: vendor/bin/phpunit tests/Feature/StoreReviewsTest.php
       - run: vendor/bin/phpunit tests/Unit/StoreWorkingHoursTest.php

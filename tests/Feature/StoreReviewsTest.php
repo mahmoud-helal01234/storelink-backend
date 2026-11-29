@@ -27,7 +27,7 @@ class StoreReviewsTest extends TestCase
 
         $db = DB::connection('sqlite');
         $db->statement('CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, active INTEGER, is_profile_completed INTEGER, one_signal_device_id TEXT)');
-        $db->statement('CREATE TABLE clients (user_id INTEGER PRIMARY KEY, name TEXT, phone TEXT)');
+        $db->statement('CREATE TABLE clients (user_id INTEGER PRIMARY KEY, name TEXT, phone TEXT, lat REAL, long REAL, address TEXT)');
         $db->statement('CREATE TABLE stores (user_id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT, lat REAL, long REAL, first_phone_number TEXT, whatsapp_number TEXT)');
         $db->statement('CREATE TABLE store_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, client_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_id, client_id))');
         $db->statement('CREATE TABLE store_follows (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, created_at TEXT, updated_at TEXT)');
@@ -428,5 +428,47 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseMissing('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 1]);
         $this->assertDatabaseHas('store_offer_branches', ['store_offer_id' => $offerId, 'store_branch_id' => 3]);
         $this->deleteJson('/api/store/branches/3')->assertOk()->assertJsonPath('status', false);
+    }
+
+    public function test_client_location_update_changes_only_own_location(): void
+    {
+        $this->loginAs(201);
+        DB::table('clients')->where('user_id', 201)->update(['lat' => 30, 'long' => 31, 'address' => 'Old address']);
+        $other = DB::table('clients')->where('user_id', 202)->first();
+        $user = DB::table('users')->where('id', 201)->first();
+
+        $this->postJson('/api/client/updateLocation', [
+            'lat' => 30.0444, 'long' => 31.2357,
+            'user_id' => 202, 'name' => 'Not allowed', 'phone' => 'Not allowed', 'password' => 'Not allowed',
+        ])->assertOk()->assertExactJson(['status' => true, 'data' => null, 'message' => 'Updated successfully']);
+
+        $this->assertDatabaseHas('clients', ['user_id' => 201, 'lat' => 30.0444, 'long' => 31.2357, 'name' => 'First client', 'phone' => 'private', 'address' => 'Old address']);
+        $this->assertEquals($other, DB::table('clients')->where('user_id', 202)->first());
+        $this->assertEquals($user, DB::table('users')->where('id', 201)->first());
+
+        $this->postJson('/api/client/updateLocation', [
+            'lat' => 0, 'long' => 0, 'address' => 'New address',
+        ], ['Accept-Language' => 'ar'])->assertOk()->assertExactJson(['status' => true, 'data' => null, 'message' => 'تم التعديل بنجاح']);
+        $this->assertDatabaseHas('clients', ['user_id' => 201, 'lat' => 0, 'long' => 0, 'address' => 'New address']);
+    }
+
+    public function test_client_location_requires_both_valid_coordinates(): void
+    {
+        $this->loginAs(201);
+        $before = DB::table('clients')->where('user_id', 201)->first();
+        foreach ([[], ['lat' => 30], ['long' => 31], ['lat' => 91, 'long' => 31], ['lat' => 30, 'long' => -181], ['lat' => 'invalid', 'long' => 31], ['lat' => 30, 'long' => 31, 'address' => str_repeat('a', 256)]] as $payload) {
+            $this->postJson('/api/client/updateLocation', $payload)->assertOk()
+                ->assertJsonPath('status', false)->assertJsonPath('data', null)->assertJsonStructure(['status', 'data', 'message']);
+            $this->assertEquals($before, DB::table('clients')->where('user_id', 201)->first());
+        }
+    }
+
+    public function test_only_authenticated_active_clients_can_update_location(): void
+    {
+        $before = DB::table('clients')->orderBy('user_id')->get();
+        $this->postJson('/api/client/updateLocation', ['lat' => 30, 'long' => 31])->assertUnauthorized();
+        $this->loginAs(101);
+        $this->postJson('/api/client/updateLocation', ['lat' => 30, 'long' => 31])->assertForbidden();
+        $this->assertEquals($before, DB::table('clients')->orderBy('user_id')->get());
     }
 }

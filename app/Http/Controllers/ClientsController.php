@@ -11,6 +11,7 @@ use App\Http\Requests\Client\ForgetPasswordRequest;
 use App\Http\Requests\Client\StoreRequest;
 use App\Http\Requests\Client\ToggleActivationRequest;
 use App\Http\Requests\Client\UpdateClientProfileRequest;
+use App\Http\Requests\Client\UpdateLocationRequest;
 use App\Http\Requests\Client\UpdateProfileRequest;
 use App\Http\Requests\Client\UpdateRequest;
 use App\Http\Services\ClientsService;
@@ -95,6 +96,13 @@ class ClientsController extends Controller
         return $this->apiResponse(status: true,message: __('success.updated'));
     }
     
+
+    public function updateLocation(UpdateLocationRequest $request)
+    {
+        $this->clientsService->updateLocation($request->validated());
+
+        return $this->apiResponse(status: true, message: __('success.updated'));
+    }
 
     public function forgetPassword(ForgetPasswordRequest $request)
     {
