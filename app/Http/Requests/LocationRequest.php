@@ -21,6 +21,7 @@ class LocationRequest extends FormRequest
         return [
             'lat' => 'sometimes|required_with:long|numeric|between:-90,90',
             'long' => 'sometimes|required_with:lat|numeric|between:-180,180',
+            'search' => 'sometimes|nullable|string|max:150',
         ];
     }
 

@@ -17,4 +17,4 @@ class StoreReview extends Model
     {
         return $this->belongsTo(Client::class, 'client_id', 'user_id');
     }
-}ء
+}
