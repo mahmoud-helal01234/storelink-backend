@@ -21,6 +21,7 @@ class StoreOffersService
     public function listActive($categoryId = null)
     {
         return StoreOffer::with(['store:user_id,name_en,name_ar', 'category'])
+            ->whereHas('store.user', fn ($query) => $query->where('active', 1))
             ->where('starts_at', '<=', now())
             ->where('ends_at', '>=', now())
             ->when($categoryId !== null, function ($query) use ($categoryId) {
@@ -43,6 +44,7 @@ class StoreOffersService
     {
         $user = $this->requireClient();
         $offer = StoreOffer::with(['store:user_id,name_en,name_ar,first_phone_number,whatsapp_number', 'branches', 'category'])
+            ->whereHas('store.user', fn ($query) => $query->where('active', 1))
             ->where('starts_at', '<=', now())
             ->where('ends_at', '>=', now())
             ->find($id);
@@ -84,9 +86,13 @@ class StoreOffersService
         $this->assertCategoryBelongsToStore($data['category_id'], $storeId);
         $data['store_id'] = $storeId;
 
-        $offer = StoreOffer::create($data);
-        $offer->branches()->sync($branchIds);
-        return $offer->load(['branches', 'category']);
+        $this->assertOfferValue($data['offer_type'], $data['display_value']);
+
+        return DB::transaction(function () use ($data, $branchIds) {
+            $offer = StoreOffer::create($data);
+            $offer->branches()->sync($branchIds);
+            return $offer->load(['branches', 'category']);
+        });
     }
 
     public function update($id, array $data)
@@ -110,11 +116,15 @@ class StoreOffersService
             $this->assertCategoryBelongsToStore($categoryId, $storeId);
         }
 
-        $offer->update($data);
-        if ($branchIds !== null) {
-            $offer->branches()->sync($branchIds);
-        }
-        return $offer->fresh()->load(['branches', 'category']);
+        $this->assertOfferValue($data['offer_type'] ?? $offer->offer_type, $data['display_value'] ?? $offer->display_value);
+
+        return DB::transaction(function () use ($offer, $data, $branchIds) {
+            $offer->update($data);
+            if ($branchIds !== null) {
+                $offer->branches()->sync($branchIds);
+            }
+            return $offer->fresh()->load(['branches', 'category']);
+        });
     }
 
     public function delete($id)
@@ -135,38 +145,62 @@ class StoreOffersService
     public function notifyFollowers($id)
     {
         $storeId = $this->requireStore()->id;
-        $offer = $this->getOwnedOffer($id, $storeId);
 
-        $recipients = User::join('store_follows', 'store_follows.client_id', '=', 'users.id')
-            ->where('store_follows.store_id', $storeId)
-            ->whereNotNull('users.one_signal_device_id')
-            ->select('users.id', 'users.one_signal_device_id')
-            ->get();
+        // Serialize requests for the same offer; retry only recipients not recorded as sent.
+        return DB::transaction(function () use ($id, $storeId) {
+            $offer = StoreOffer::where('store_id', $storeId)->lockForUpdate()->find($id);
+            if ($offer === null) {
+                throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+            }
 
-        if ($recipients->isEmpty()) {
-            return ['recipient_count' => 0];
+            $recipients = User::join('store_follows', 'store_follows.client_id', '=', 'users.id')
+                ->where('store_follows.store_id', $storeId)
+                ->where('users.active', 1)
+                ->where('users.role', 'client')
+                ->whereNotNull('users.one_signal_device_id')
+                ->where('users.one_signal_device_id', '<>', '')
+                ->whereNotExists(function ($query) use ($offer) {
+                    $query->selectRaw('1')->from('store_offer_notification_recipients')
+                        ->where('store_offer_id', $offer->id)
+                        ->whereColumn('client_id', 'users.id');
+                })
+                ->select('users.id', 'users.one_signal_device_id')
+                ->get();
+
+            if ($recipients->isNotEmpty()) {
+                $this->sendNotification([
+                    'title_en' => $offer->name_en,
+                    'title_ar' => $offer->name_ar,
+                    'body_en' => mb_substr($offer->details_en, 0, 150),
+                    'body_ar' => mb_substr($offer->details_ar, 0, 150),
+                    'notification_type' => 'store_offer',
+                    'store_offer_id' => $offer->id,
+                    'store_id' => $storeId,
+                ], $recipients->pluck('one_signal_device_id')->unique()->values()->all(), 'client');
+
+                $sentAt = now();
+                foreach ($recipients->chunk(500) as $chunk) {
+                    DB::table('store_offer_notification_recipients')->insertOrIgnore(
+                        $chunk->map(fn ($recipient) => [
+                            'store_offer_id' => $offer->id,
+                            'client_id' => $recipient->id,
+                            'sent_at' => $sentAt,
+                        ])->all()
+                    );
+                }
+            }
+
+            // Historical field: unique targeted users after provider acceptance, not confirmed delivery.
+            return ['recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count()];
+        });
+    }
+
+    private function assertOfferValue($type, $value)
+    {
+        if (($type === 'percentage' && (float) $value > 100)
+            || ($type === 'pieces' && floor((float) $value) !== (float) $value)) {
+            throw new HttpResponseException($this->apiResponse(null, false, 'Invalid display value for the selected offer type.', 422));
         }
-
-        $this->sendNotification([
-            'title_en' => $offer->name_en,
-            'title_ar' => $offer->name_ar,
-            'body_en' => mb_substr($offer->details_en, 0, 150),
-            'body_ar' => mb_substr($offer->details_ar, 0, 150),
-            'notification_type' => 'store_offer',
-            'store_offer_id' => $offer->id,
-            'store_id' => $storeId,
-        ], $recipients->pluck('one_signal_device_id')->all(), 'client');
-
-        $sentAt = now();
-        foreach ($recipients as $recipient) {
-            DB::table('store_offer_notification_recipients')->insertOrIgnore([
-                'store_offer_id' => $offer->id,
-                'client_id' => $recipient->id,
-                'sent_at' => $sentAt,
-            ]);
-        }
-
-        return ['recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count()];
     }
 
     private function recordInteraction(StoreOffer $offer, $clientId, $event)
@@ -184,7 +218,8 @@ class StoreOffersService
 
     private function getActiveOffer($id)
     {
-        $offer = StoreOffer::where('starts_at', '<=', now())->where('ends_at', '>=', now())->find($id);
+        $offer = StoreOffer::whereHas('store.user', fn ($query) => $query->where('active', 1))
+            ->where('starts_at', '<=', now())->where('ends_at', '>=', now())->find($id);
         if ($offer === null) {
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
         }

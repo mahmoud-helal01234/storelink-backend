@@ -290,17 +290,33 @@ class StoresService
 
     private function replaceInteriorImages($storeId, array $images)
     {
-        foreach (StoreInteriorImage::where('store_id', $storeId)->get() as $existingImage) {
-            $this->deleteFile($existingImage->image_path);
-            $existingImage->delete();
-        }
+        $newPaths = [];
+        try {
+            DB::transaction(function () use ($storeId, $images, &$newPaths) {
+                Store::whereKey($storeId)->lockForUpdate()->firstOrFail();
+                $oldImages = StoreInteriorImage::where('store_id', $storeId)->get();
 
-        foreach ($images as $image) {
-            StoreInteriorImage::create(['store_id' => $storeId, 'image_path' => $image]);
+                foreach ($images as $image) {
+                    $newImage = new StoreInteriorImage(['store_id' => $storeId, 'image_path' => $image]);
+                    $newPaths[] = $newImage->image_path;
+                    $newImage->save();
+                }
+
+                StoreInteriorImage::where('store_id', $storeId)
+                    ->whereIn('id', $oldImages->modelKeys())->delete();
+                DB::afterCommit(function () use ($oldImages) {
+                    foreach ($oldImages as $oldImage) {
+                        $this->deleteFile($oldImage->image_path);
+                    }
+                });
+            });
+        } catch (\Throwable $exception) {
+            foreach ($newPaths as $path) {
+                $this->deleteFile($path);
+            }
+            throw $exception;
         }
     }
-
-
 
     public function getById($id)
     {

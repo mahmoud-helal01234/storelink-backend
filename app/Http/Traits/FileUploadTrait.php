@@ -16,9 +16,12 @@ trait FileUploadTrait
 
         $file_original_name = $file->getClientOriginalName();
         $file_original_extension = $file->getClientOriginalExtension();
-        $file_unique_name = time() . rand(100, 999) . '.' . $file_original_extension;
+        $file_unique_name = ($location === 'images/stores/interior' ? (string) \Illuminate\Support\Str::uuid() : time() . rand(100, 999)) . '.' . $file_original_extension;
         $new_path = $location;
         $folder_path = public_path($new_path);
+        if ($location === 'images/stores/interior' && !File::isDirectory($folder_path)) {
+            File::ensureDirectoryExists($folder_path);
+        }
 
         // Compress images, otherwise upload normally
         if (in_array($file_original_extension, ['jpg', 'jpeg', 'png', 'webp'])) {

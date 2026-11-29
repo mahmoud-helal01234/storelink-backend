@@ -105,14 +105,26 @@ class StoreEngagementService
             ->groupBy('event')
             ->pluck('total', 'event');
 
-        $offers = $user->store->offers()->orderByDesc('created_at')->get()->map(function ($offer) {
+        $storeOffers = $user->store->offers()->orderByDesc('created_at')->get();
+        $offerIds = $storeOffers->modelKeys();
+        $interactions = DB::table('store_offer_interactions')
+            ->whereIn('store_offer_id', $offerIds)
+            ->select('store_offer_id', 'event', DB::raw('COUNT(*) as total'))
+            ->groupBy('store_offer_id', 'event')->get()->groupBy('store_offer_id');
+        $recipients = DB::table('store_offer_notification_recipients')
+            ->whereIn('store_offer_id', $offerIds)
+            ->select('store_offer_id', DB::raw('COUNT(*) as total'))
+            ->groupBy('store_offer_id')->pluck('total', 'store_offer_id');
+
+        $offers = $storeOffers->map(function ($offer) use ($interactions, $recipients) {
+            $counts = $interactions->get($offer->id, collect())->pluck('total', 'event');
             return [
                 'id' => $offer->id,
                 'name_ar' => $offer->name_ar,
                 'name_en' => $offer->name_en,
-                'view_count' => DB::table('store_offer_interactions')->where('store_offer_id', $offer->id)->where('event', 'view')->count(),
-                'click_count' => DB::table('store_offer_interactions')->where('store_offer_id', $offer->id)->where('event', 'click')->count(),
-                'notification_recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count(),
+                'view_count' => (int) ($counts['view'] ?? 0),
+                'click_count' => (int) ($counts['click'] ?? 0),
+                'notification_recipient_count' => (int) ($recipients[$offer->id] ?? 0),
             ];
         });
 
