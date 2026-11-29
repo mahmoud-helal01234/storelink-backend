@@ -306,7 +306,11 @@ class StoresService
                     ->whereIn('id', $oldImages->modelKeys())->delete();
                 DB::afterCommit(function () use ($oldImages) {
                     foreach ($oldImages as $oldImage) {
-                        $this->deleteFile($oldImage->image_path);
+                        try {
+                            $this->deleteFile($oldImage->image_path);
+                        } catch (\Throwable $exception) {
+                            Log::warning('Unable to remove replaced store image', ['store_image_id' => $oldImage->id]);
+                        }
                     }
                 });
             });
