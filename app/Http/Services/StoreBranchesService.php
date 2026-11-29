@@ -26,7 +26,7 @@ class StoreBranchesService
 
     public function update($id, $data)
     {
-        $branch = $this->getMine()->firstWhere('id', $id);
+        $branch = StoreBranch::where('store_id', $this->getLoggedInUser()->id)->find($id);
         if ($branch === null) {
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
         }
@@ -37,7 +37,7 @@ class StoreBranchesService
 
     public function delete($id)
     {
-        $branch = $this->getMine()->firstWhere('id', $id);
+        $branch = StoreBranch::where('store_id', $this->getLoggedInUser()->id)->find($id);
         if ($branch === null) {
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
         }

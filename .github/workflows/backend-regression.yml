@@ -29,6 +29,10 @@ jobs:
           php -l app/Models/StoreReview.php
           php -l app/Http/Services/StoreEngagementService.php
           php -l app/Http/Services/StoresService.php
+          php -l app/Http/Services/StoreOffersService.php
+          php -l app/Http/Services/StoreBranchesService.php
+          php -l app/Http/Traits/NotificationTrait.php
+          php -l app/Http/Traits/FileUploadTrait.php
           php -l app/Http/Controllers/StoresController.php
           php -l app/Http/Requests/LocationRequest.php
           php -l tests/Feature/StoreReviewsTest.php

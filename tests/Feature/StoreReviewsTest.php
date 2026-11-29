@@ -26,13 +26,20 @@ class StoreReviewsTest extends TestCase
         Auth::forgetGuards();
 
         $db = DB::connection('sqlite');
-        $db->statement('CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, active INTEGER, is_profile_completed INTEGER)');
+        $db->statement('CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, active INTEGER, is_profile_completed INTEGER, one_signal_device_id TEXT)');
         $db->statement('CREATE TABLE clients (user_id INTEGER PRIMARY KEY, name TEXT, phone TEXT)');
-        $db->statement('CREATE TABLE stores (user_id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT, lat REAL, long REAL)');
+        $db->statement('CREATE TABLE stores (user_id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT, lat REAL, long REAL, first_phone_number TEXT, whatsapp_number TEXT)');
         $db->statement('CREATE TABLE store_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, client_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_id, client_id))');
         $db->statement('CREATE TABLE store_follows (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, created_at TEXT, updated_at TEXT)');
-        $db->statement('CREATE TABLE store_branches (id INTEGER PRIMARY KEY, store_id INTEGER, lat REAL, long REAL)');
-        $db->statement('CREATE TABLE store_interior_images (id INTEGER PRIMARY KEY, store_id INTEGER)');
+        $db->statement('CREATE TABLE store_branches (id INTEGER PRIMARY KEY, store_id INTEGER, lat REAL, long REAL, name_ar TEXT, name_en TEXT, address_ar TEXT, address_en TEXT, phone TEXT, created_at TEXT, updated_at TEXT)');
+        $db->statement('CREATE TABLE store_interior_images (id INTEGER PRIMARY KEY, store_id INTEGER, image_path TEXT, created_at TEXT, updated_at TEXT)');
+        $db->statement('CREATE TABLE categories (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)');
+        $db->statement('CREATE TABLE store_category (store_id INTEGER, category_id INTEGER)');
+        $db->statement('CREATE TABLE store_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, category_id INTEGER, name_ar TEXT, name_en TEXT, image TEXT, details_ar TEXT, details_en TEXT, starts_at TEXT, ends_at TEXT, offer_type TEXT, display_value NUMERIC, created_at TEXT, updated_at TEXT)');
+        $db->statement('CREATE TABLE store_offer_branches (store_offer_id INTEGER, store_branch_id INTEGER, PRIMARY KEY(store_offer_id, store_branch_id))');
+        $db->statement('CREATE TABLE store_offer_interactions (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_offer_id, visitor_id, event))');
+        $db->statement('CREATE TABLE store_offer_notification_recipients (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, sent_at TEXT, UNIQUE(store_offer_id, client_id))');
+        $db->statement('CREATE TABLE store_activity_events (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE week_days (id INTEGER PRIMARY KEY, name_en TEXT, name_ar TEXT)');
         $db->statement('CREATE TABLE store_working_hours (id INTEGER PRIMARY KEY, store_id INTEGER, week_day_id INTEGER, "from" TEXT, "to" TEXT, full_day INTEGER)');
 
@@ -134,5 +141,148 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/client/following')->assertOk()
             ->assertJsonPath('data.0.store.reviews_count', 2)
             ->assertJsonPath('data.0.store.followers_count', 1);
+    }
+
+    private function offerFixture(): array
+    {
+        DB::table('categories')->insert(['id' => 1, 'name_en' => 'Food', 'name_ar' => 'طعام']);
+        DB::table('store_category')->insert(['store_id' => 101, 'category_id' => 1]);
+        DB::table('store_branches')->insert([['id' => 1, 'store_id' => 101], ['id' => 2, 'store_id' => 102]]);
+        return [
+            'name_ar' => 'عرض', 'name_en' => 'Offer', 'details_ar' => 'تفاصيل', 'details_en' => 'Details',
+            'starts_at' => now()->subDay()->toDateTimeString(), 'ends_at' => now()->addDay()->toDateTimeString(),
+            'offer_type' => 'percentage', 'display_value' => 20, 'category_id' => 1, 'branches' => [1],
+        ];
+    }
+
+    public function test_offer_contract_and_validation_and_disabled_store_visibility(): void
+    {
+        $data = $this->offerFixture();
+        $this->loginAs(101);
+        $this->postJson('/api/store/offers', array_replace($data, ['display_value' => 101]))->assertStatus(422);
+        $this->postJson('/api/store/offers', array_replace($data, ['offer_type' => 'pieces', 'display_value' => 1.5]))->assertStatus(422);
+        $this->postJson('/api/store/offers', array_replace($data, ['branches' => [2]]))->assertForbidden();
+        $created = $this->postJson('/api/store/offers', $data)->assertOk();
+        $this->assertSame(['status', 'data', 'message'], array_keys($created->json()));
+        $id = $created->json('data.id');
+        $created->assertJsonPath('data.branches.0.id', 1);
+        $this->postJson('/api/store/offers/'.$id, ['display_value' => 30])->assertOk();
+        $this->postJson('/api/store/offers/'.$id, ['display_value' => 110])->assertStatus(422);
+        $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(1, 'data');
+        $this->loginAs(201);
+        $detail = $this->getJson('/api/client/offers/'.$id)->assertOk();
+        $this->assertSame(['id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'category', 'store', 'participating_branches'], array_keys($detail->json('data')));
+        $this->assertSame(['id', 'name_en', 'name_ar', 'phone', 'whatsapp_number'], array_keys($detail->json('data.store')));
+        $this->postJson('/api/client/offers/'.$id.'/click')->assertExactJson(['status' => true, 'data' => ['recorded' => true], 'message' => null]);
+        DB::table('users')->where('id', 101)->update(['active' => 0]);
+        $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/client/offers/'.$id)->assertNotFound();
+        $this->postJson('/api/client/offers/'.$id.'/click')->assertNotFound();
+    }
+
+    public function test_branch_and_follow_contract_and_owner_scope(): void
+    {
+        $this->loginAs(101);
+        $payload = ['name_ar' => 'فرع', 'name_en' => 'Branch', 'lat' => 30, 'long' => 31, 'address_ar' => 'عنوان', 'address_en' => 'Address', 'phone' => '01234567890'];
+        $response = $this->postJson('/api/store/branches', $payload)->assertOk();
+        $id = $response->json('data.id');
+        $this->postJson('/api/store/branches/'.$id, ['name_en' => 'Updated'])->assertOk()->assertJsonPath('data.name_en', 'Updated');
+        $this->loginAs(102);
+        $this->deleteJson('/api/store/branches/'.$id)->assertNotFound();
+        $this->loginAs(101);
+        $this->deleteJson('/api/store/branches/'.$id)->assertOk();
+        $this->loginAs(201);
+        $this->postJson('/api/store/101/follow')->assertExactJson(['status' => true, 'data' => ['following' => true], 'message' => null]);
+        $this->postJson('/api/store/101/follow')->assertOk();
+        $this->assertDatabaseCount('store_follows', 1);
+        $this->deleteJson('/api/store/101/follow')->assertExactJson(['status' => true, 'data' => ['following' => false], 'message' => null]);
+        $this->assertDatabaseCount('store_follows', 0);
+    }
+
+    public function test_statistics_preserve_keys_counts_and_store_isolation(): void
+    {
+        $data = $this->offerFixture();
+        $this->loginAs(101);
+        $id = $this->postJson('/api/store/offers', $data)->assertOk()->json('data.id');
+        $second = $this->postJson('/api/store/offers', $data)->assertOk()->json('data.id');
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        DB::table('store_activity_events')->insert([['store_id' => 101, 'event' => 'view'], ['store_id' => 101, 'event' => 'phone_click'], ['store_id' => 102, 'event' => 'view']]);
+        DB::table('store_offer_interactions')->insert([['store_offer_id' => $id, 'visitor_id' => 'a', 'event' => 'view'], ['store_offer_id' => $id, 'visitor_id' => 'a', 'event' => 'click']]);
+        DB::table('store_offer_notification_recipients')->insert(['store_offer_id' => $id, 'client_id' => 201]);
+        $result = $this->getJson('/api/store/statistics')->assertOk()->json('data');
+        $this->assertSame(['store_view_count', 'contact_click_count', 'contact_clicks', 'location_click_count', 'follower_count', 'offers'], array_keys($result));
+        $this->assertSame(1, $result['store_view_count']);
+        $this->assertSame(1, $result['contact_click_count']);
+        $this->assertSame(1, $result['follower_count']);
+        $offers = collect($result['offers'])->keyBy('id');
+        $this->assertSame(['id', 'name_ar', 'name_en', 'view_count', 'click_count', 'notification_recipient_count'], array_keys($offers[$id]));
+        $this->assertSame(1, $offers[$id]['view_count']);
+        $this->assertSame(1, $offers[$id]['click_count']);
+        $this->assertSame(1, $offers[$id]['notification_recipient_count']);
+        $this->assertSame(0, $offers[$second]['view_count']);
+    }
+
+    public function test_notification_targets_are_not_sent_twice(): void
+    {
+        $data = $this->offerFixture();
+        $this->loginAs(101);
+        $id = $this->postJson('/api/store/offers', $data)->assertOk()->json('data.id');
+        DB::table('store_follows')->insert([['store_id' => 101, 'client_id' => 201], ['store_id' => 101, 'client_id' => 202]]);
+        DB::table('users')->where('id', 201)->update(['one_signal_device_id' => 'test-device-1']);
+        DB::table('users')->where('id', 202)->update(['one_signal_device_id' => 'test-device-2', 'active' => 0]);
+
+        $service = new class extends \App\Http\Services\StoreOffersService {
+            public int $calls = 0;
+            public array $targets = [];
+            public function sendNotification($data_send = [], $users = [], $app = 'client')
+            {
+                $this->calls++;
+                $this->targets = $users;
+                return '{"id":"test-notification"}';
+            }
+        };
+        $this->assertSame(['recipient_count' => 1], $service->notifyFollowers($id));
+        $this->assertSame(['recipient_count' => 1], $service->notifyFollowers($id));
+        $this->assertSame(1, $service->calls);
+        $this->assertSame(['test-device-1'], $service->targets);
+        $this->assertDatabaseCount('store_offer_notification_recipients', 1);
+    }
+
+    public function test_failed_interior_image_replacement_preserves_existing_images(): void
+    {
+        $directory = public_path('images/stores/interior');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($directory);
+        $oldPath = 'images/stores/interior/test-'.\Illuminate\Support\Str::uuid().'.png';
+        file_put_contents(public_path($oldPath), 'existing image');
+        DB::table('store_interior_images')->insert(['store_id' => 101, 'image_path' => $oldPath]);
+        $before = glob($directory.'/*');
+
+        $service = new \App\Http\Services\StoresService();
+        $replace = new \ReflectionMethod($service, 'replaceInteriorImages');
+        $replace->setAccessible(true);
+        try {
+            try {
+                $replace->invoke($service, 101, [
+                    \Illuminate\Http\UploadedFile::fake()->image('new.png'),
+                    null,
+                ]);
+                $this->fail('Expected an invalid upload to fail');
+            } catch (\Error $exception) {
+                $this->assertFileExists(public_path($oldPath));
+                $this->assertDatabaseHas('store_interior_images', ['store_id' => 101, 'image_path' => $oldPath]);
+                $this->assertDatabaseCount('store_interior_images', 1);
+                $this->assertSame($before, glob($directory.'/*'));
+            }
+
+            $replace->invoke($service, 101, [\Illuminate\Http\UploadedFile::fake()->image('replacement.png')]);
+            $this->assertFileDoesNotExist(public_path($oldPath));
+            $this->assertDatabaseCount('store_interior_images', 1);
+            $this->assertFileExists(public_path(DB::table('store_interior_images')->value('image_path')));
+        } finally {
+            foreach (array_diff(glob($directory.'/*'), $before) as $file) {
+                @unlink($file);
+            }
+            @unlink(public_path($oldPath));
+        }
     }
 }
