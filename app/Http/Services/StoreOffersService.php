@@ -1,0 +1,239 @@
+<?php
+
+namespace App\Http\Services;
+
+use App\Http\Traits\FileUploadTrait;
+use App\Http\Traits\LoggedInUserTrait;
+use App\Http\Traits\NotificationTrait;
+use App\Http\Traits\ResponsesTrait;
+use App\Models\Store;
+use App\Models\StoreFollower;
+use App\Models\StoreOffer;
+use App\Models\User;
+use Carbon\Carbon;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
+
+class StoreOffersService
+{
+    use FileUploadTrait, LoggedInUserTrait, NotificationTrait, ResponsesTrait;
+
+    public function listActive($categoryId = null)
+    {
+        return StoreOffer::with(['store:user_id,name_en,name_ar', 'category'])
+            ->where('starts_at', '<=', now())
+            ->where('ends_at', '>=', now())
+            ->when($categoryId !== null, function ($query) use ($categoryId) {
+                $query->where('category_id', $categoryId);
+            })
+            ->orderBy('ends_at')
+            ->get(['id', 'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value']);
+    }
+
+    public function listMine()
+    {
+        $storeId = $this->requireStore()->id;
+        return StoreOffer::with(['branches', 'category'])
+            ->where('store_id', $storeId)
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    public function getForClient($id)
+    {
+        $user = $this->requireClient();
+        $offer = StoreOffer::with(['store:user_id,name_en,name_ar,first_phone_number,whatsapp_number', 'branches', 'category'])
+            ->where('starts_at', '<=', now())
+            ->where('ends_at', '>=', now())
+            ->find($id);
+        if ($offer === null) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+        }
+
+        $this->recordInteraction($offer, $user->id, 'view');
+
+        return [
+            'id' => $offer->id,
+            'name_ar' => $offer->name_ar,
+            'name_en' => $offer->name_en,
+            'image' => $offer->image,
+            'details_ar' => $offer->details_ar,
+            'details_en' => $offer->details_en,
+            'starts_at' => $offer->starts_at,
+            'ends_at' => $offer->ends_at,
+            'offer_type' => $offer->offer_type,
+            'display_value' => $offer->display_value,
+            'category' => $offer->category,
+            'store' => [
+                'id' => $offer->store->user_id,
+                'name_en' => $offer->store->name_en,
+                'name_ar' => $offer->store->name_ar,
+                'phone' => $offer->store->first_phone_number,
+                'whatsapp_number' => $offer->store->whatsapp_number,
+            ],
+            'participating_branches' => $offer->branches,
+        ];
+    }
+
+    public function create(array $data)
+    {
+        $storeId = $this->requireStore()->id;
+        $branchIds = $data['branches'];
+        unset($data['branches']);
+        $this->assertBranchesBelongToStore($branchIds, $storeId);
+        $this->assertCategoryBelongsToStore($data['category_id'], $storeId);
+        $data['store_id'] = $storeId;
+
+        $offer = StoreOffer::create($data);
+        $offer->branches()->sync($branchIds);
+        return $offer->load(['branches', 'category']);
+    }
+
+    public function update($id, array $data)
+    {
+        $storeId = $this->requireStore()->id;
+        $offer = $this->getOwnedOffer($id, $storeId);
+        $branchIds = $data['branches'] ?? null;
+        $categoryId = $data['category_id'] ?? null;
+        unset($data['branches']);
+
+        $startsAt = $data['starts_at'] ?? $offer->starts_at;
+        $endsAt = $data['ends_at'] ?? $offer->ends_at;
+        if (Carbon::parse($endsAt)->lessThanOrEqualTo(Carbon::parse($startsAt))) {
+            throw new HttpResponseException($this->apiResponse(null, false, 'The end date must be after the start date.', 422));
+        }
+
+        if ($branchIds !== null) {
+            $this->assertBranchesBelongToStore($branchIds, $storeId);
+        }
+        if ($categoryId !== null) {
+            $this->assertCategoryBelongsToStore($categoryId, $storeId);
+        }
+
+        $offer->update($data);
+        if ($branchIds !== null) {
+            $offer->branches()->sync($branchIds);
+        }
+        return $offer->fresh()->load(['branches', 'category']);
+    }
+
+    public function delete($id)
+    {
+        $offer = $this->getOwnedOffer($id, $this->requireStore()->id);
+        $this->deleteFile($offer->image);
+        $offer->delete();
+    }
+
+    public function recordClick($id)
+    {
+        $user = $this->requireClient();
+        $offer = $this->getActiveOffer($id);
+        $this->recordInteraction($offer, $user->id, 'click');
+        return ['recorded' => true];
+    }
+
+    public function notifyFollowers($id)
+    {
+        $storeId = $this->requireStore()->id;
+        $offer = $this->getOwnedOffer($id, $storeId);
+
+        $recipients = User::join('store_follows', 'store_follows.client_id', '=', 'users.id')
+            ->where('store_follows.store_id', $storeId)
+            ->whereNotNull('users.one_signal_device_id')
+            ->select('users.id', 'users.one_signal_device_id')
+            ->get();
+
+        if ($recipients->isEmpty()) {
+            return ['recipient_count' => 0];
+        }
+
+        $this->sendNotification([
+            'title_en' => $offer->name_en,
+            'title_ar' => $offer->name_ar,
+            'body_en' => mb_substr($offer->details_en, 0, 150),
+            'body_ar' => mb_substr($offer->details_ar, 0, 150),
+            'notification_type' => 'store_offer',
+            'store_offer_id' => $offer->id,
+            'store_id' => $storeId,
+        ], $recipients->pluck('one_signal_device_id')->all(), 'client');
+
+        $sentAt = now();
+        foreach ($recipients as $recipient) {
+            DB::table('store_offer_notification_recipients')->insertOrIgnore([
+                'store_offer_id' => $offer->id,
+                'client_id' => $recipient->id,
+                'sent_at' => $sentAt,
+            ]);
+        }
+
+        return ['recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count()];
+    }
+
+    private function recordInteraction(StoreOffer $offer, $clientId, $event)
+    {
+        $visitorId = 'user:' . $clientId;
+        DB::table('store_offer_interactions')->insertOrIgnore([
+            'store_offer_id' => $offer->id,
+            'client_id' => $clientId,
+            'visitor_id' => $visitorId,
+            'event' => $event,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+    }
+
+    private function getActiveOffer($id)
+    {
+        $offer = StoreOffer::where('starts_at', '<=', now())->where('ends_at', '>=', now())->find($id);
+        if ($offer === null) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+        }
+        return $offer;
+    }
+
+    private function getOwnedOffer($id, $storeId)
+    {
+        $offer = StoreOffer::where('store_id', $storeId)->find($id);
+        if ($offer === null) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+        }
+        return $offer;
+    }
+
+    private function assertBranchesBelongToStore(array $branchIds, $storeId)
+    {
+        $count = DB::table('store_branches')->where('store_id', $storeId)->whereIn('id', $branchIds)->count();
+        if ($count !== count(array_unique($branchIds))) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+    }
+
+    private function assertCategoryBelongsToStore($categoryId, $storeId)
+    {
+        $assigned = DB::table('store_category')
+            ->where('store_id', $storeId)
+            ->where('category_id', $categoryId)
+            ->exists();
+        if (!$assigned) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+    }
+
+    private function requireStore()
+    {
+        $user = $this->getLoggedInUser();
+        if (!$user || $user->role !== 'store') {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+        return $user;
+    }
+
+    private function requireClient()
+    {
+        $user = $this->getLoggedInUser();
+        if (!$user || $user->role !== 'client') {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+        return $user;
+    }
+}

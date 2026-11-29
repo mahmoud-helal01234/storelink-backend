@@ -2,25 +2,17 @@
 
 namespace App\Http\Services;
 
-use App\Http\Constants\OrderStatusesConstant;
 use App\Http\Resources\Auth\StoreLoginResource;
 use App\Http\Services\Users\AuthService;
 use App\Http\Traits\ArraySliceTrait;
 use App\Http\Traits\FileUploadTrait;
 use App\Http\Traits\LoggedInUserTrait;
 use App\Http\Traits\ResponsesTrait;
-use App\Models\Category;
 use App\Models\ConfirmationCode;
 use App\Models\DriversApp\UserDeviceToken;
-use App\Models\Order;
-use App\Models\OrderItem;
-use App\Models\Product;
-use App\Models\PromoCode;
-use App\Models\Review;
 use App\Models\Store;
-use App\Models\StoreCategory;
+use App\Models\StoreInteriorImage;
 use App\Models\User;
-use App\Models\WeekDay;
 use Exception;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +20,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Hash;
 use Laravel\Socialite\Facades\Socialite;
-use stdClass;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class StoresService
@@ -39,9 +30,6 @@ class StoresService
     use ArraySliceTrait;
     use LoggedInUserTrait;
 
-    private $companiesCategoriesService;
-    private $proudctsService;
-
     public function me()
     {
 
@@ -50,7 +38,7 @@ class StoresService
             throw new HttpResponseException($this->apiResponse(null, false, __('unauthorized')));
         }
 
-        $user->store;
+        $user->store?->load(['branches', 'interiorImages']);
         return $user;
     }
 
@@ -69,12 +57,14 @@ class StoresService
             'delivery_charge',
             'lat',
             'long',
-            'address',
+            'address_ar',
+            'address_en',
             'first_phone_number',
             'second_phone_number',
             'whatsapp_number',
             'telegram_number',
             'delivery_type'
+            , 'description_ar', 'description_en', 'facebook_url', 'instagram_url', 'website_url'
         ]);
 
 
@@ -87,6 +77,9 @@ class StoresService
         }
 
         $store->update($newStore);
+        if (isset($request['interior_images'])) {
+            $this->replaceInteriorImages($store->user_id, $request['interior_images']);
+        }
 
         // update user
         $newUser = [];
@@ -164,16 +157,25 @@ class StoresService
             'delivery_charge',
             'lat',
             'long',
-            'address',
+            'address_ar',
+            'address_en',
             'first_phone_number',
             'second_phone_number',
             'whatsapp_number',
             'telegram_number',
-            'delivery_type'
+            'delivery_type',
+            'description_ar',
+            'description_en',
+            'facebook_url',
+            'instagram_url',
+            'website_url',
         ]);
 
         $store['user_id'] = $user->id;
         $createdStore = Store::create($store);
+        if (isset($request['interior_images'])) {
+            $this->replaceInteriorImages($createdStore->user_id, $request['interior_images']);
+        }
 
         // 3- create token for user
         $credentials =  ['email' => $user['email'], 'password' => $request['password']];
@@ -223,14 +225,6 @@ class StoresService
         return $authUser;
     }
 
-    public function getCategoriesNotAssignedToStore()
-    {
-
-        Log::info("start get categories not assigned to store");
-
-        $store = Category::where('user_id', $this->getLoggedInUserStoreId())->get()->first();
-        return $store->id;
-    }
     public function getStoreIdByUserId($userId)
     {
 
@@ -246,119 +240,56 @@ class StoresService
         return $store->user_id;
     }
 
-    public function get($categoryId, $rating = null, $sortByRating = null, $distanceInMeters = null)
+    public function get($latitude = null, $longitude = null)
     {
-        Log::info("start get stores");
+        $stores = Store::query()
+            ->with(['user', 'branches', 'interiorImages','workingHours'])
+            ->withCount(['followers', 'reviews'])
+            ->withAvg('reviews', 'rating');
 
-        $stores = [];
-
-        if ($this->isLoggedInUserClient()) {
-            $clientId = $this->getLoggedInUserClientId();
-            $clientsService = new ClientsService();
-            $client = $clientsService->getById($clientId);
-            $lat = $client->lat;
-            $long = $client->long;
-            // Haversine formula in meters (earth radius = 6,371,000 m)
-            $haversine = "(6371000 * acos(least(1, cos(radians(?)) 
-                    * cos(radians(stores.lat)) 
-                    * cos(radians(stores.long) - radians(?)) 
-                    + sin(radians(?)) 
-                    * sin(radians(stores.lat)))))";
-
-            // by category id
-            $stores = Store::whereHas('categories', function ($q) use ($categoryId) {
-                $q->where('categories.id', $categoryId);
-            })
-                ->select('stores.*')
-                ->whereHas('user', function ($query) {
-                    $query->where('active', 1);
-                })
-                ->selectRaw("{$haversine} AS distance", [$lat, $long, $lat])
-                ->withAvg(['orders as avg_rating' => function ($query) {
-                    $query->select(DB::raw('coalesce(avg(reviews.rating), 0)'))
-                        ->join('reviews', 'orders.id', '=', 'reviews.order_id');
-                }], 'avg_rating')
-                ->when($rating != null, function ($query) use ($rating) {
-                    $query->having('avg_rating', '>=', $rating);
-                })->when($sortByRating, function ($query) {
-                    $query->orderBy('avg_rating', 'desc');
-                })
-                ->orderBy('distance', 'asc');
-            if ($distanceInMeters != null) {
-
-                $stores = $stores->whereRaw("{$haversine} <= ?", [$lat, $long, $lat, $distanceInMeters]);
-            }
-            $stores = $stores->get();
-        } else if ($this->isLoggedInUserAdmin()) {
-
-            $stores = Store::with('user')->get();
-        } else {
-            $stores = Store::whereHas('categories', function ($query) use ($categoryId) {
-                $query->where('categories.id', $categoryId);
-            })
-                ->select('stores.*')
-                ->withAvg(['orders as avg_rating' => function ($query) {
-                    $query->select(DB::raw('COALESCE(AVG(reviews.rating), 0)'))
-                        ->join('reviews', 'orders.id', '=', 'reviews.order_id');
-                }], 'avg_rating')
-                ->when($rating !== null, function ($query) use ($rating) {
-                    $query->having('avg_rating', '>=', $rating);
-                })
-                ->when($sortByRating, function ($query) {
-                    $query->orderBy('avg_rating', 'desc');
-                })
-                ->get();
+        if (!$this->isLoggedInUserAdmin()) {
+            $stores->whereHas('user', function ($query) {
+                $query->where('active', 1);
+            });
         }
 
+        if ($latitude === null || $longitude === null) {
+            return (new StoresWorkingHoursService())->attachToStores($stores->get());
+        }
 
+        $distanceSql = '(6371 * acos(least(1, cos(radians(?)) * cos(radians(lat)) * cos(radians(`long`) - radians(?)) + sin(radians(?)) * sin(radians(lat)))))';
+        $mainLocations = DB::table('stores')
+            ->selectRaw('user_id as store_id')
+            ->selectRaw($distanceSql . ' as distance', [$latitude, $longitude, $latitude]);
+        $branchLocations = DB::table('store_branches')
+            ->select('store_id')
+            ->selectRaw($distanceSql . ' as distance', [$latitude, $longitude, $latitude]);
+        $locations = $mainLocations->unionAll($branchLocations);
+        $nearestLocations = DB::query()->fromSub($locations, 'store_locations')
+            ->select('store_id')
+            ->selectRaw('MIN(distance) as distance')
+            ->groupBy('store_id');
 
-        return $stores;
+        $results = $stores->joinSub($nearestLocations, 'nearest_location', function ($join) {
+            $join->on('stores.user_id', '=', 'nearest_location.store_id');
+        })
+            ->select('stores.*', 'nearest_location.distance')
+            ->orderBy('nearest_location.distance')
+            ->get();
+
+        return (new StoresWorkingHoursService())->attachToStores($results);
     }
 
-    public function getNearbyStores($rating = null, $sortByRating = null ,$categoryId = null)
+    private function replaceInteriorImages($storeId, array $images)
     {
-        Log::info("start get stores");
-
-        $stores = [];
-
-        if ($this->isLoggedInUserClient()) {
-            $clientId = $this->getLoggedInUserClientId();
-            $clientsService = new ClientsService();
-            $client = $clientsService->getById($clientId);
-            $lat = $client->lat;
-            $long = $client->long;
-            // Haversine formula in meters (earth radius = 6,371,000 m)
-            $haversine = "(6371000 * acos(least(1, cos(radians(?)) 
-                    * cos(radians(stores.lat)) 
-                    * cos(radians(stores.long) - radians(?)) 
-                    + sin(radians(?)) 
-                    * sin(radians(stores.lat)))))";
-
-            // by category id
-            $stores = Store::when($categoryId, function ($query) use ($categoryId) {
-    $query->whereHas('categories', function ($q) use ($categoryId) {
-        $q->where('categories.id', $categoryId);
-    });
-})->select('stores.*')
-            ->whereHas('user', function ($query) {
-                $query->where('active', 1);
-            })
-                ->selectRaw("{$haversine} AS distance", [$lat, $long, $lat])
-                ->withAvg(['orders as avg_rating' => function ($query) {
-                    $query->select(DB::raw('coalesce(avg(reviews.rating), 0)'))
-                        ->join('reviews', 'orders.id', '=', 'reviews.order_id');
-                }], 'avg_rating')
-                ->when($rating !== null, function ($query) use ($rating) {
-                    $query->having('avg_rating', '>=', $rating);
-                })
-                ->when($sortByRating, function ($query) {
-                    $query->orderBy('avg_rating', 'desc');
-                })
-                ->orderBy('distance', 'asc');
-            
-            $stores = $stores->limit(20)->get();
+        foreach (StoreInteriorImage::where('store_id', $storeId)->get() as $existingImage) {
+            $this->deleteFile($existingImage->image_path);
+            $existingImage->delete();
         }
-        return $stores;
+
+        foreach ($images as $image) {
+            StoreInteriorImage::create(['store_id' => $storeId, 'image_path' => $image]);
+        }
     }
 
 
@@ -376,112 +307,9 @@ class StoresService
         return $store;
     }
 
-    public function getDetailsById($storeId = null)
-    {
-
-        Log::info("start get store details by id");
-
-        if ($this->isLoggedInUserStore() && $storeId == null)
-            $storeId = $this->getLoggedInUserStoreId();
-
-        $store = Store::where('user_id', $storeId)->with([
-            'categories.products' => function ($query) use ($storeId) {
-                $query->where('store_id', $storeId)->with('images');
-            },
-        ])->first();
-        if ($store == null) {
-            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist')));
-        }
-        $store->reviews =  Review::join('orders', 'reviews.order_id', '=', 'orders.id')
-            ->join('clients', 'orders.client_id', '=', 'clients.user_id')
-            ->where('orders.store_id', $storeId)
-            ->select([
-                'reviews.id',
-                'reviews.review',
-                'reviews.rating',
-                'clients.name as client_name'
-            ])
-            ->get();
-
-        $store->working_hours = WeekDay::leftJoin('store_working_hours', function ($join) use ($storeId) {
-            $join->on('week_days.id', '=', 'store_working_hours.week_day_id')
-                ->where('store_working_hours.store_id', $storeId);
-        })
-            ->orderBy('week_days.id')
-            ->select(
-                'week_days.*',
-                'store_working_hours.from',
-                'store_working_hours.to',
-                'store_working_hours.full_day'
-            )
-            ->get();
-        if ($this->isLoggedInUserClient()) {
-            $ordersService = new OrdersService();
-            $order = Order::with('items')->where('client_id', $this->getLoggedInUserClientId())
-                ->where('store_id', $storeId)
-                ->where('status', 'in_cart')->first();
-
-            if ($order != null) {
-
-                // calculate total price for cart order
-                $order = $ordersService->calculateCartOrderPrices($order);
-                $cartOrder = new stdClass();
-                $cartOrder->total_price = $order->total_price;
-                $cartOrder->items = [];
-
-                // ✅ Fill the items list with product_id as id + quantity
-                foreach ($order->items as $item) {
-                    $newItem = new stdClass();
-                    $newItem->id = $item->product_id;
-                    $newItem->quantity = $item->quantity;
-                    $cartOrder->items[] = $newItem;
-                }
-                $store->cart_order = $cartOrder;
-            }
-        } else if ($this->isLoggedInUserAdmin()) {
-
-            $store = Store::where('user_id', $storeId)
-                ->with('categories.products.images', 'promoCodes')->first();
-            $ordersService = new OrdersService();
-            $store->orders = Order::with('items', 'review', 'client')->where('store_id', $storeId)
-                ->whereNot('status', 'in_cart')->get();
-        }
-        if ($store == null)
-            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist')));
-        return $store;
-    }
-
-    public function getMyStatistics()
-    {
-        $storeId = $this->getLoggedInUserStoreId();
-        $categoriesCount = StoreCategory::where('store_id', $storeId)->count();
-        $promoCodesCount = PromoCode::where('store_id', $storeId)->count();
-        $productsCount = Product::where('store_id', $storeId)->count();
-        $activeOrdersCount = Order::where('store_id', $storeId)->whereNot('status', 'in_cart')->whereNot('status', 'returned')->whereNot('status', 'canceled')->whereNot('status', 'delivered')->count();
-
-        $statuses = OrderStatusesConstant::statuses;
-
-        $rawCounts = Order::where('store_id', $storeId)
-            ->select('status', DB::raw('COUNT(*) as count'))
-            ->groupBy('status')
-            ->pluck('count', 'status')
-            ->toArray();
-
-        $ordersPerStatusCount = [];
-
-        foreach ($statuses as $status) {
-            $ordersPerStatusCount[$status] = $rawCounts[$status] ?? 0;
-        }
 
 
-        return [
-            'categories_count' => $categoriesCount,
-            'promo_codes_count' => $promoCodesCount,
-            'active_orders_count' => $activeOrdersCount,
-            'products_count' => $productsCount,
-            'orders_per_status_count' => $ordersPerStatusCount
-        ];
-    }
+
 
     public function create($store)
     {
@@ -523,7 +351,6 @@ class StoresService
 
         try {
 
-            $this->deleteRelationsWithStore($store->id);
             $store->delete();
         } catch (\Exception $ex) {
 
@@ -531,18 +358,7 @@ class StoresService
         }
     }
 
-    public function deleteRelationsWithStore($storeId)
-    {
 
-        $this->proudctsService = new ProductsService;
-        Product::where('store_id', $storeId)->delete();
-        StoreCategory::where('store_id', $storeId)->delete();
-        PromoCode::where('store_id', $storeId)->delete();
-        OrderItem::whereHas('order', function ($q) use ($storeId) {
-            $q->where('store_id', $storeId);
-        })->delete();
-        Order::where('store_id', $storeId)->delete();
-    }
 
     public function deleteChildren($mainStoreId = null)
     {
@@ -551,7 +367,6 @@ class StoresService
 
         foreach ($stores as $store) {
 
-            $this->deleteRelationsWithStore($store->id);
             $store->delete();
         }
     }

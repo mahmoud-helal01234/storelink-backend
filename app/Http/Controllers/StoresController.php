@@ -8,6 +8,7 @@ use App\Http\Requests\Auth\VerifyOTPRequest;
 use App\Http\Requests\Client\StoreRegisterRequest;
 use App\Http\Requests\Store\StoreSocialLoginRequest;
 use App\Http\Requests\Store\UpdateStoreProfileRequest;
+use App\Http\Requests\LocationRequest;
 use App\Http\Services\StoresService;
 use App\Http\Traits\FileUploadTrait;
 use App\Http\Traits\ResponsesTrait;
@@ -81,31 +82,10 @@ class StoresController extends Controller
         return $this->apiResponse($CreatedUser, true, __('success.register'));
     }
 
-    public function get()
+    public function get(LocationRequest $request)
     {
-
-        $store = $this->storesService->get(categoryId: request('category_id'), rating: request('rating'), sortByRating: request('sort_by_rating'), distanceInMeters: request('distance_in_meters'));
-        return $this->apiResponse($store);
-    }
-
-    public function getMyStatistics()
-    {
-
-        $myStatistics = $this->storesService->getMyStatistics();
-        return $this->apiResponse($myStatistics);
-    }
-
-    public function getNearbyStores()
-    {
-
-        $store = $this->storesService->getNearbyStores(rating: request('rating'), sortByRating: request('sort_by_rating'), categoryId: request('category_id'));
-        return $this->apiResponse($store);
-    }
-
-    public function getDetailsById()
-    {
-
-        $store = $this->storesService->getDetailsById(request('store_id'));
+        $location = $request->validated();
+        $store = $this->storesService->get($location['lat'] ?? null, $location['long'] ?? null);
         return $this->apiResponse($store);
     }
 

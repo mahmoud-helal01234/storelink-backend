@@ -5,7 +5,6 @@ namespace App\Models;
 use App\Http\Traits\FileUploadTrait;
 use App\Http\Traits\ImagesTrait;
 use App\Models\User;
-use App\Models\Category;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -46,28 +45,10 @@ class Company extends Model
     //     return $this->imageUrl($value);
     // }
 
-    public static function companiesWithoutCategory($category_id)
-    {
-        return self::whereDoesntHave('categories', function($query) use ($category_id) {
-            $query->where('category_id', $category_id);
-        })->get();
-    }
-
-
-    public function categories()
-    {
-
-        return $this->belongsToMany(Category::class, 'companies_categories', 'company_id', 'category_id');
-    }
-
     public function user()
     {
 
         return $this->belongsTo(User::class, 'user_id', 'id');
-    }
-    public function clientOrders(){
-
-        return $this->hasMany(ClientOrder::class,'company_id','user_id');
     }
     public function offers(){
 

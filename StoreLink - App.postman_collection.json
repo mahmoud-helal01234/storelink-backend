@@ -1,1814 +1,1225 @@
 {
-	"info": {
-		"_postman_id": "38d6c66e-68dd-45dd-ac40-2960b48efc1f",
-		"name": "StoreLink - App",
-		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
-		"_exporter_id": "27803850",
-		"_collection_link": "https://www.postman.com/warped-crescent-660731/workspace/storelink/collection/27803850-38d6c66e-68dd-45dd-ac40-2960b48efc1f?action=share&source=collection_link&creator=27803850"
-	},
-	"item": [
-		{
-			"name": "admin",
-			"item": [
-				{
-					"name": "category",
-					"item": [
-						{
-							"name": "category",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}category"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "create",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "name_en",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "description_en",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "description_ar",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										}
-									]
-								},
-								"url": "{{url}}category"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "update",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "name_en",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "description_en",
-											"value": "category 1",
-											"type": "text"
-										},
-										{
-											"key": "description_ar",
-											"value": "category 2",
-											"type": "text"
-										},
-										{
-											"key": "id",
-											"value": "50\n",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										}
-									]
-								},
-								"url": "{{url}}category/update"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "delete",
-							"request": {
-								"method": "DELETE",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "name",
-											"value": "category 2",
-											"type": "text"
-										},
-										{
-											"key": "id",
-											"value": "48",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										}
-									]
-								},
-								"url": "{{url}}category/48"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						}
-					]
-				},
-				{
-					"name": "Clients",
-					"item": [
-						{
-							"name": "get clients",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}client"
-							},
-							"response": []
-						},
-						{
-							"name": "activate / deactivate",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "user_id",
-											"value": "3",
-											"type": "text"
-										},
-										{
-											"key": "status",
-											"value": "1",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}user/toggleActivation"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "Stores",
-					"item": [
-						{
-							"name": "get stores",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}store"
-							},
-							"response": []
-						},
-						{
-							"name": "get store details",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": {
-									"raw": "{{url}}store/details?store_id=2",
-									"host": [
-										"{{url}}store"
-									],
-									"path": [
-										"details"
-									],
-									"query": [
-										{
-											"key": "store_id",
-											"value": "2"
-										}
-									]
-								}
-							},
-							"response": []
-						},
-						{
-							"name": "activate / deactivate",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "user_id",
-											"value": "3",
-											"type": "text"
-										},
-										{
-											"key": "status",
-											"value": "1",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}user/toggleActivation"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "Orders",
-					"item": [
-						{
-							"name": "get",
-							"request": {
-								"method": "GET",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": {
-									"raw": "{{url}}order?status=&store_id=2",
-									"host": [
-										"{{url}}order"
-									],
-									"query": [
-										{
-											"key": "status",
-											"value": ""
-										},
-										{
-											"key": "store_id",
-											"value": "2"
-										},
-										{
-											"key": "client_id",
-											"value": "3",
-											"disabled": true
-										}
-									]
-								}
-							},
-							"response": []
-						},
-						{
-							"name": "remove review",
-							"request": {
-								"method": "DELETE",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "name_ar",
-											"value": "فيسبوك",
-											"type": "text"
-										},
-										{
-											"key": "name_en",
-											"value": "facebook",
-											"type": "text"
-										},
-										{
-											"key": "title_en",
-											"value": "dsadsat",
-											"type": "text"
-										},
-										{
-											"key": "title_ar",
-											"value": "ex title",
-											"type": "text"
-										},
-										{
-											"key": "description_ar",
-											"value": "dsadsat",
-											"type": "text"
-										},
-										{
-											"key": "description_en",
-											"value": "ex title",
-											"type": "text"
-										},
-										{
-											"key": "active",
-											"value": "1",
-											"type": "text"
-										},
-										{
-											"key": "id",
-											"value": "5",
-											"type": "text"
-										},
-										{
-											"key": "img_path",
-											"type": "file",
-											"src": "/C:/Users/msi/Downloads/ChatGPT Image May 1, 2025, 01_04_21 AM.png"
-										}
-									]
-								},
-								"url": "{{url}}review/9"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "auth",
-					"item": [
-						{
-							"name": "Login",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n  \"email\": \"admin@admin.com\",\r\n  \"password\": \"test\"\r\n\r\n}\r\n",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}login"
-							},
-							"response": []
-						}
-					]
-				}
-			],
-			"auth": {
-				"type": "bearer",
-				"bearer": {
-					"token": "{{token}}"
-				}
-			},
-			"event": [
-				{
-					"listen": "prerequest",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"exec": [
-							""
-						]
-					}
-				},
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"exec": [
-							""
-						]
-					}
-				}
-			]
-		},
-		{
-			"name": "store app",
-			"item": [
-				{
-					"name": "Auth",
-					"item": [
-						{
-							"name": "Register",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "phone",
-											"value": "2122321321",
-											"type": "text"
-										},
-										{
-											"key": "lat",
-											"value": "21.21",
-											"type": "text"
-										},
-										{
-											"key": "long",
-											"value": "21.22",
-											"type": "text"
-										},
-										{
-											"key": "address",
-											"value": "92 eltahreer st",
-											"type": "text"
-										},
-										{
-											"key": "email",
-											"value": "ourstore@gmail.com",
-											"type": "text"
-										},
-										{
-											"key": "password",
-											"value": "testtest",
-											"type": "text"
-										},
-										{
-											"key": "name_en",
-											"value": "Our Store",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "ستورنا",
-											"type": "text"
-										},
-										{
-											"key": "logo_image",
-											"type": "file",
-											"src": []
-										},
-										{
-											"key": "cover_image",
-											"type": "file",
-											"src": []
-										},
-										{
-											"key": "delivery_charge",
-											"value": "25",
-											"type": "text"
-										},
-										{
-											"key": "lat",
-											"value": "24.32",
-											"type": "text"
-										},
-										{
-											"key": "long",
-											"value": "21.21",
-											"type": "text"
-										},
-										{
-											"key": "first_phone_number",
-											"value": "0129321",
-											"type": "text"
-										},
-										{
-											"key": "second_phone_number",
-											"value": "0109213213",
-											"type": "text"
-										},
-										{
-											"key": "whatsapp_number",
-											"value": "010932120",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}store/register"
-							},
-							"response": []
-						},
-						{
-							"name": "Login",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"store@store.com\",\r\n    \"password\":\"testte\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}store/login"
-							},
-							"response": []
-						},
-						{
-							"name": "logout",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"client@gmail.com\",\r\n    \"password\":\"testtest\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}logout"
-							},
-							"response": []
-						},
-						{
-							"name": "me",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": "{{url}}store/me"
-							},
-							"response": []
-						},
-						{
-							"name": "Update profile",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "phone",
-											"value": "2122321321",
-											"type": "text"
-										},
-										{
-											"key": "lat",
-											"value": "21.21",
-											"type": "text"
-										},
-										{
-											"key": "long",
-											"value": "21.22",
-											"type": "text"
-										},
-										{
-											"key": "address",
-											"value": "92 eltahreer st",
-											"type": "text"
-										},
-										{
-											"key": "email",
-											"value": "store@store.com",
-											"type": "text"
-										},
-										{
-											"key": "password",
-											"value": "testtest",
-											"type": "text",
-											"disabled": true
-										},
-										{
-											"key": "name_en",
-											"value": "Our Store1",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "ستورنا1",
-											"type": "text"
-										},
-										{
-											"key": "logo_image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										},
-										{
-											"key": "cover_image",
-											"type": "file",
-											"src": "/D:/yamavet-1024-500.jpg"
-										},
-										{
-											"key": "delivery_charge",
-											"value": "250",
-											"type": "text"
-										},
-										{
-											"key": "lat",
-											"value": "24.3201",
-											"type": "text"
-										},
-										{
-											"key": "long",
-											"value": "21.2101",
-											"type": "text"
-										},
-										{
-											"key": "first_phone_number",
-											"value": "012932111",
-											"type": "text"
-										},
-										{
-											"key": "second_phone_number",
-											"value": "01092132132",
-											"type": "text"
-										},
-										{
-											"key": "whatsapp_number",
-											"value": "0109321202",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}store/updateProfile"
-							},
-							"response": []
-						},
-						{
-							"name": "forget password",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"mahmoud.helal01234@gmail.com\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}forgetPassword"
-							},
-							"response": []
-						},
-						{
-							"name": "verify otp",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"mahmoud.helal01234@gmail.com\",\r\n    \"otp\":\"260350\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}verifyOTP"
-							},
-							"response": []
-						},
-						{
-							"name": "reset password",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"password\":\"testte\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}resetPassword"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "promo code",
-					"item": [
-						{
-							"name": "get",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}promo_code"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "create",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"code\": \"F67895\",\r\n    \"discount_type\": \"percentage\",\r\n    \"value\": 40,\r\n    \"expiration_datetime\": \"2025-10-01 05:54:02\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}promo_code"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "update",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"id\":1,\r\n    \"code\": \"F67899\",\r\n    \"discount_type\": \"constant\",\r\n    \"value\": 4,\r\n    \"expiration_datetime\": \"2025-10-02 06:54:02\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}promo_code/update"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						},
-						{
-							"name": "delete",
-							"request": {
-								"method": "DELETE",
-								"header": [],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "name",
-											"value": "category 2",
-											"type": "text"
-										},
-										{
-											"key": "id",
-											"value": "48",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										}
-									]
-								},
-								"url": "{{url}}promo_code/1"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						}
-					]
-				},
-				{
-					"name": "product",
-					"item": [
-						{
-							"name": "get products",
-							"request": {
-								"method": "GET",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": {
-									"raw": "{{url}}product?category_id=46",
-									"host": [
-										"{{url}}product"
-									],
-									"query": [
-										{
-											"key": "category_id",
-											"value": "46"
-										}
-									]
-								}
-							},
-							"response": []
-						},
-						{
-							"name": "Create product",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "category_id",
-											"value": "49",
-											"type": "text"
-										},
-										{
-											"key": "name_en",
-											"value": "شيلا",
-											"type": "text"
-										},
-										{
-											"key": "description_en",
-											"value": "10",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "شيلا",
-											"type": "text"
-										},
-										{
-											"key": "description_ar",
-											"value": "10",
-											"type": "text"
-										},
-										{
-											"key": "price",
-											"value": "9",
-											"type": "text"
-										},
-										{
-											"key": "offer_price",
-											"value": "5",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET-512.png"
-										}
-									]
-								},
-								"url": "{{url}}product"
-							},
-							"response": []
-						},
-						{
-							"name": "Update product",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "category_id",
-											"value": "49",
-											"type": "text"
-										},
-										{
-											"key": "name_en",
-											"value": "شيلا",
-											"type": "text"
-										},
-										{
-											"key": "description_en",
-											"value": "10",
-											"type": "text"
-										},
-										{
-											"key": "name_ar",
-											"value": "شيلا",
-											"type": "text"
-										},
-										{
-											"key": "description_ar",
-											"value": "10",
-											"type": "text"
-										},
-										{
-											"key": "price",
-											"value": "3",
-											"type": "text"
-										},
-										{
-											"key": "offer_price",
-											"value": "2.5",
-											"type": "text"
-										},
-										{
-											"key": "image",
-											"type": "file",
-											"src": "/D:/YAMA VET.png"
-										},
-										{
-											"key": "id",
-											"value": "486",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}product/update"
-							},
-							"response": []
-						},
-						{
-							"name": "Delete product",
-							"request": {
-								"method": "DELETE",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": "{{url}}product/484"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "categories",
-					"item": [
-						{
-							"name": "get not assigned categories",
-							"request": {
-								"method": "GET",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": "{{url}}category/store/notAssigned"
-							},
-							"response": []
-						},
-						{
-							"name": "assign category to my store",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "formdata",
-									"formdata": [
-										{
-											"key": "category_id",
-											"value": "49",
-											"type": "text"
-										}
-									]
-								},
-								"url": "{{url}}category/store/add"
-							},
-							"response": []
-						},
-						{
-							"name": "remove category from my store",
-							"request": {
-								"method": "DELETE",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": "{{url}}category/49/store/"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "orders",
-					"item": [
-						{
-							"name": "get my orders",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}order/myOrders"
-							},
-							"response": []
-						},
-						{
-							"name": "change order status",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"order_id\": 150,\r\n    \"status\": \"returned\" // 'in_cart', 'pending', 'processing', 'in_delivery', 'delivered', 'canceled', 'returned'\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/status"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "get store details",
-					"request": {
-						"method": "GET",
-						"header": [],
-						"url": "{{url}}store/details"
-					},
-					"response": [
-						{
-							"name": "get store by id",
-							"originalRequest": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}store/1"
-							},
-							"_postman_previewlanguage": null,
-							"header": null,
-							"cookie": [],
-							"body": "title, logo, image, 1st phone number, 2nd phone number, whatstapp number, location details, lat, long, delivery_charge, distance, products (name, image, price), reviews (name, content, rate)."
-						}
-					]
-				}
-			],
-			"auth": {
-				"type": "bearer",
-				"bearer": {
-					"token": "{{storeToken}}"
-				}
-			},
-			"event": [
-				{
-					"listen": "prerequest",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"requests": {},
-						"exec": [
-							""
-						]
-					}
-				},
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"requests": {},
-						"exec": [
-							""
-						]
-					}
-				}
-			]
-		},
-		{
-			"name": "clients app",
-			"item": [
-				{
-					"name": "Auth",
-					"item": [
-						{
-							"name": "Register",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"name\":\"test\",\r\n    \"phone\":\"2132112\",\r\n    \"lat\":21.24,\r\n    \"long\":12.43,\r\n    \"address\":\"test\",\r\n    \"email\":\"client@gmail.com\",\r\n    \"password\":\"testtest\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}client/register"
-							},
-							"response": []
-						},
-						{
-							"name": "Login",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"client@gmail.com\",\r\n    \"password\":\"testtest\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}client/login"
-							},
-							"response": []
-						},
-						{
-							"name": "logout",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"client@gmail.com\",\r\n    \"password\":\"testtest\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}logout"
-							},
-							"response": []
-						},
-						{
-							"name": "me",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"url": "{{url}}client/me"
-							},
-							"response": []
-						},
-						{
-							"name": "update profile",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"name\":\"test\",\r\n    \"phone\":\"2132112\",\r\n    \"lat\":21.24,\r\n    \"long\":12.43,\r\n    \"address\":\"test\",\r\n    \"email\":\"client@gmail.com\",\r\n    \"password\":\"testtest\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}client/updateProfile"
-							},
-							"response": []
-						},
-						{
-							"name": "forget password",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"mahmoud.helal01234@gmail.com\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}forgetPassword"
-							},
-							"response": []
-						},
-						{
-							"name": "verify otp",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"email\":\"store@store.com\",\r\n    \"otp\":\"440372\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}verifyOTP"
-							},
-							"response": []
-						},
-						{
-							"name": "reset password",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "api-token",
-										"value": "{{apiToken}}",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"password\":\"testte\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}resetPassword"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "order",
-					"item": [
-						{
-							"name": "add product to cart",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"product_id\": 484,\r\n    \"quantity\": 2\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/addProductToCart"
-							},
-							"response": []
-						},
-						{
-							"name": "get cart details",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}cartDetails"
-							},
-							"response": []
-						},
-						{
-							"name": "apply promo code to order",
-							"request": {
-								"method": "POST",
-								"header": [
-									{
-										"key": "Accept-Language",
-										"value": "ar",
-										"type": "text"
-									}
-								],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"promo_code\": \"F67892\",\r\n    \"order_id\": 161\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/applyPromoCode"
-							},
-							"response": []
-						},
-						{
-							"name": "cancel promo code from order",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"order_id\": 161\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/cancelPromoCode"
-							},
-							"response": []
-						},
-						{
-							"name": "checkout order",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"order_id\": 151\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/checkout"
-							},
-							"response": []
-						},
-						{
-							"name": "get my orders",
-							"protocolProfileBehavior": {
-								"disableBodyPruning": true
-							},
-							"request": {
-								"method": "GET",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"order_id\": 151,\r\n    \"rating\":5,\r\n    \"review\":\"best store and service used ever!!\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/myOrders"
-							},
-							"response": []
-						},
-						{
-							"name": "review order",
-							"request": {
-								"method": "POST",
-								"header": [],
-								"body": {
-									"mode": "raw",
-									"raw": "{\r\n    \"order_id\": 151,\r\n    \"rating\":5,\r\n    \"review\":\"best store and service used ever!!\"\r\n}",
-									"options": {
-										"raw": {
-											"language": "json"
-										}
-									}
-								},
-								"url": "{{url}}order/review"
-							},
-							"response": []
-						}
-					]
-				},
-				{
-					"name": "Notification",
-					"item": [
-						{
-							"name": "notifications",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}notification"
-							},
-							"response": [
-								{
-									"name": "notifications",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}notification"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "{\r\n    title \r\n    content\r\n    store name, logo\r\n    created at\r\n}"
-								}
-							]
-						}
-					]
-				},
-				{
-					"name": "categories",
-					"item": [
-						{
-							"name": "category",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": "{{url}}category"
-							},
-							"response": [
-								{
-									"name": "category",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}category"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, image"
-								}
-							]
-						}
-					]
-				},
-				{
-					"name": "store",
-					"item": [
-						{
-							"name": "stores",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": {
-									"raw": "{{url}}store?category_id=49&rating=3&sort_by_rating=1&distance_in_meters=150",
-									"host": [
-										"{{url}}store"
-									],
-									"query": [
-										{
-											"key": "category_id",
-											"value": "49"
-										},
-										{
-											"key": "rating",
-											"value": "3"
-										},
-										{
-											"key": "sort_by_rating",
-											"value": "1"
-										},
-										{
-											"key": "distance_in_meters",
-											"value": "150"
-										}
-									]
-								}
-							},
-							"response": [
-								{
-									"name": "stores",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": {
-											"raw": "{{url}}store?category[]=test&category[]=test2&category[]=test4&query=st&distance=2,rating=2",
-											"host": [
-												"{{url}}store"
-											],
-											"query": [
-												{
-													"key": "category[]",
-													"value": "test"
-												},
-												{
-													"key": "category[]",
-													"value": "test2"
-												},
-												{
-													"key": "category[]",
-													"value": "test4"
-												},
-												{
-													"key": "query",
-													"value": "st"
-												},
-												{
-													"key": "distance",
-													"value": "2,rating=2"
-												}
-											]
-										}
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, logo, distance in meters or kilometers, delivery charge, rating"
-								}
-							]
-						},
-						{
-							"name": "get store details",
-							"request": {
-								"method": "GET",
-								"header": [],
-								"url": {
-									"raw": "{{url}}store/details?store_id=2",
-									"host": [
-										"{{url}}store"
-									],
-									"path": [
-										"details"
-									],
-									"query": [
-										{
-											"key": "store_id",
-											"value": "2"
-										}
-									]
-								}
-							},
-							"response": [
-								{
-									"name": "get store by id",
-									"originalRequest": {
-										"method": "GET",
-										"header": [],
-										"url": "{{url}}store/1"
-									},
-									"_postman_previewlanguage": null,
-									"header": null,
-									"cookie": [],
-									"body": "title, logo, image, 1st phone number, 2nd phone number, whatstapp number, location details, lat, long, delivery_charge, distance, products (name, image, price), reviews (name, content, rate)."
-								}
-							]
-						}
-					]
-				}
-			],
-			"auth": {
-				"type": "bearer",
-				"bearer": {
-					"token": "{{clientToken}}"
-				}
-			},
-			"event": [
-				{
-					"listen": "prerequest",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"requests": {},
-						"exec": [
-							""
-						]
-					}
-				},
-				{
-					"listen": "test",
-					"script": {
-						"type": "text/javascript",
-						"packages": {},
-						"requests": {},
-						"exec": [
-							""
-						]
-					}
-				}
-			]
-		}
-	],
-	"event": [
-		{
-			"listen": "prerequest",
-			"script": {
-				"type": "text/javascript",
-				"packages": {},
-				"requests": {},
-				"exec": [
-					""
-				]
-			}
-		},
-		{
-			"listen": "test",
-			"script": {
-				"type": "text/javascript",
-				"packages": {},
-				"requests": {},
-				"exec": [
-					""
-				]
-			}
-		}
-	],
-	"variable": [
-		{
-			"key": "url",
-			"value": "http://127.0.0.1:8000/api/"
-		},
-		{
-			"key": "apiToken",
-			"value": "aquacare212"
-		},
-		{
-			"key": "token",
-			"value": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjgwMDAvYXBpL2xvZ2luIiwiaWF0IjoxNzYwMDM0NTg4LCJuYmYiOjE3NjAwMzQ1ODgsImp0aSI6ImxVeUVjeGFzdU9sdU9DVmYiLCJzdWIiOiIxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.gZYInr8OW4nvQ9NU9Um7CSD9WU1hkCcWUaDpQdAJgZw"
-		},
-		{
-			"key": "storeToken",
-			"value": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjgwMDAvYXBpL2xvZ2luIiwiaWF0IjoxNzU5Mjg3Njk5LCJuYmYiOjE3NTkyODc2OTksImp0aSI6ImM0MW55TkZTUXowTlhNZW0iLCJzdWIiOiIyIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.P5Zz9uGJyGBFm0g1hzA2BMBZGsp5AgrOZfmb2EsbH-4"
-		},
-		{
-			"key": "clientToken",
-			"value": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwOi8vMTI3LjAuMC4xOjgwMDAvYXBpL2NsaWVudC9sb2dpbiIsImlhdCI6MTc2MDM1NzU1NSwibmJmIjoxNzYwMzU3NTU1LCJqdGkiOiI4QnVvblZtWnBjZWNQOE55Iiwic3ViIjoiMTIiLCJwcnYiOiIyM2JkNWM4OTQ5ZjYwMGFkYjM5ZTcwMWM0MDA4NzJkYjdhNTk3NmY3In0.HhPNzl6eixlSvzs-gmnJ-GGfyS_OKFbci4pSdjYUZKs"
-		}
-	]
+  "info": {
+    "_postman_id": "38d6c66e-68dd-45dd-ac40-2960b48efc1f",
+    "name": "StoreLink - App",
+    "description": "StoreLink API collection: store categories, offers linked to store categories, branches, follows, ratings, engagement statistics, and notifications. Product APIs are omitted.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Public browsing and location",
+      "item": [
+        {
+          "name": "Home after onboarding (guest location supported)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client_app/home?lat={{lat}}&long={{long}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Home page with guest location",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/home_page?lat={{lat}}&long={{long}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Stores sorted by nearest store branch",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store?lat={{lat}}&long={{long}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Active store offer cards",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/offers"
+          },
+          "response": []
+        },
+        {
+          "name": "Track store view or icon tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"view\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track Facebook icon tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"facebook_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track Instagram icon tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"instagram_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track website icon tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"website_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track WhatsApp tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"whatsapp_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track phone tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"phone_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Track location tap",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/activity",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"event\":\"location_click\",\"visitor_id\":\"{{visitorId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Store ratings and reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/reviews"
+          },
+          "response": []
+        },
+        {
+          "name": "List categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}category"
+          },
+          "response": []
+        },
+        {
+          "name": "Active store offers by category",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/offers?category_id={{categoryId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Store app",
+      "item": [
+        {
+          "name": "Register store",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "email",
+                  "type": "text",
+                  "value": "store@example.com"
+                },
+                {
+                  "key": "password",
+                  "type": "text",
+                  "value": "PASSWORD"
+                },
+                {
+                  "key": "name_en",
+                  "type": "text",
+                  "value": "Example Store"
+                },
+                {
+                  "key": "name_ar",
+                  "type": "text",
+                  "value": "متجر تجريبي"
+                },
+                {
+                  "key": "lat",
+                  "type": "text",
+                  "value": "30.0444"
+                },
+                {
+                  "key": "long",
+                  "type": "text",
+                  "value": "31.2357"
+                },
+                {
+                  "key": "address_ar",
+                  "type": "text",
+                  "value": "Cairo address"
+                },
+                {
+                  "key": "delivery_charge",
+                  "type": "text",
+                  "value": "20"
+                },
+                {
+                  "key": "first_phone_number",
+                  "type": "text",
+                  "value": "01000000000"
+                },
+                {
+                  "key": "description_ar",
+                  "type": "text",
+                  "value": "Store description"
+                },
+                {
+                  "key": "facebook_url",
+                  "type": "text",
+                  "value": "https://facebook.com/example"
+                },
+                {
+                  "key": "instagram_url",
+                  "type": "text",
+                  "value": "https://instagram.com/example"
+                },
+                {
+                  "key": "website_url",
+                  "type": "text",
+                  "value": "https://example.com"
+                },
+                {
+                  "key": "delivery_type",
+                  "value": "no_delivery",
+                  "type": "text"
+                },
+                {
+                  "key": "address_en",
+                  "value": "Cairo address",
+                  "type": "text"
+                },
+                {
+                  "key": "description_en",
+                  "value": "Store description",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login store",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"PASSWORD\",\"email\":\"store@example.com\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My store profile",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/me"
+          },
+          "response": []
+        },
+        {
+          "name": "Update store profile, links and gallery (5–10 photos)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/updateProfile",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name_en",
+                  "type": "text",
+                  "value": "Example Store"
+                },
+                {
+                  "key": "name_ar",
+                  "type": "text",
+                  "value": "متجر تجريبي"
+                },
+                {
+                  "key": "lat",
+                  "type": "text",
+                  "value": "30.0444"
+                },
+                {
+                  "key": "long",
+                  "type": "text",
+                  "value": "31.2357"
+                },
+                {
+                  "key": "address",
+                  "type": "text",
+                  "value": "Cairo address"
+                },
+                {
+                  "key": "delivery_charge",
+                  "type": "text",
+                  "value": "20"
+                },
+                {
+                  "key": "first_phone_number",
+                  "type": "text",
+                  "value": "01000000000"
+                },
+                {
+                  "key": "description",
+                  "type": "text",
+                  "value": "Store description"
+                },
+                {
+                  "key": "facebook_url",
+                  "type": "text",
+                  "value": "https://facebook.com/example"
+                },
+                {
+                  "key": "instagram_url",
+                  "type": "text",
+                  "value": "https://instagram.com/example"
+                },
+                {
+                  "key": "website_url",
+                  "type": "text",
+                  "value": "https://example.com"
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Update store profile (password change is optional)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/updateProfile",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name_en",
+                  "type": "text",
+                  "value": "Example Store"
+                },
+                {
+                  "key": "name_ar",
+                  "type": "text",
+                  "value": "متجر تجريبي"
+                },
+                {
+                  "key": "lat",
+                  "type": "text",
+                  "value": "30.0444"
+                },
+                {
+                  "key": "long",
+                  "type": "text",
+                  "value": "31.2357"
+                },
+                {
+                  "key": "address_ar",
+                  "type": "text",
+                  "value": "Cairo address"
+                },
+                {
+                  "key": "delivery_charge",
+                  "type": "text",
+                  "value": "20"
+                },
+                {
+                  "key": "first_phone_number",
+                  "type": "text",
+                  "value": "01000000000"
+                },
+                {
+                  "key": "description_ar",
+                  "type": "text",
+                  "value": "Store description"
+                },
+                {
+                  "key": "facebook_url",
+                  "type": "text",
+                  "value": "https://facebook.com/example"
+                },
+                {
+                  "key": "instagram_url",
+                  "type": "text",
+                  "value": "https://instagram.com/example"
+                },
+                {
+                  "key": "website_url",
+                  "type": "text",
+                  "value": "https://example.com"
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "interior_images[]",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "current_password",
+                  "type": "text",
+                  "value": "CURRENT_PASSWORD"
+                },
+                {
+                  "key": "password",
+                  "type": "text",
+                  "value": "NEW_PASSWORD"
+                },
+                {
+                  "key": "address_en",
+                  "value": "Cairo address",
+                  "type": "text"
+                },
+                {
+                  "key": "description_en",
+                  "value": "Store description",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get categories not assigned to my store",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}category/store/notAssigned"
+          },
+          "response": []
+        },
+        {
+          "name": "Assign category to my store",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}category/store/add",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"category_id\": \"{{categoryId}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Remove category from my store",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}category/{{categoryId}}/store"
+          },
+          "response": []
+        },
+        {
+          "name": "Get my branches",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store/branches"
+          },
+          "response": []
+        },
+        {
+          "name": "Add branch",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/branches",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_ar\": \"وسط البلد\",\n  \"name_en\": \"Downtown\",\n  \"lat\": \"30.05\",\n  \"long\": \"31.24\",\n  \"address_ar\": \"عنوان وسط البلد\",\n  \"address_en\": \"Downtown address\",\n  \"phone\": \"01000000000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Edit branch",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/branches/{{branchId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name_ar\": \"الفرع الرئيسي\",\n  \"name_en\": \"Main branch\",\n  \"lat\": \"30.06\",\n  \"long\": \"31.25\",\n  \"address_ar\": \"العنوان بعد التعديل\",\n  \"address_en\": \"Updated address\",\n  \"phone\": \"01000000001\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete branch",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}store/branches/{{branchId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "My offers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store/offers"
+          },
+          "response": []
+        },
+        {
+          "name": "Create offer for participating branches",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/offers",
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "name_en",
+                  "type": "text",
+                  "value": "Weekend offer"
+                },
+                {
+                  "key": "details_en",
+                  "type": "text",
+                  "value": "Offer details"
+                },
+                {
+                  "key": "starts_at",
+                  "type": "text",
+                  "value": "2026-11-10 09:00:00"
+                },
+                {
+                  "key": "ends_at",
+                  "type": "text",
+                  "value": "2026-11-20 23:59:00"
+                },
+                {
+                  "key": "offer_type",
+                  "type": "text",
+                  "value": "percentage"
+                },
+                {
+                  "key": "display_value",
+                  "type": "text",
+                  "value": "15"
+                },
+                {
+                  "key": "category_id",
+                  "type": "text",
+                  "value": "{{categoryId}}"
+                },
+                {
+                  "key": "branches[]",
+                  "type": "text",
+                  "value": "{{branchId}}"
+                },
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": []
+                },
+                {
+                  "key": "name_ar",
+                  "value": "عرض نهاية الأسبوع",
+                  "type": "text"
+                },
+                {
+                  "key": "details_ar",
+                  "value": "تفاصيل العرض",
+                  "type": "text"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Edit offer and category",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/offers/{{offerId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"display_value\":20,\"branches\":[\"{{branchId}}\"],\"name_ar\":\"عرض محدث\",\"name_en\":\"Updated offer\",\"details_ar\":\"تفاصيل العرض بعد التعديل\",\"details_en\":\"Updated offer details\",\"category_id\":\"{{categoryId}}\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete offer",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}store/offers/{{offerId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Notify followers about offer",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/offers/{{offerId}}/notify-followers"
+          },
+          "response": []
+        },
+        {
+          "name": "Store dashboard statistics (views, contacts, location, follows, offer views/clicks)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store/statistics"
+          },
+          "response": []
+        },
+        {
+          "name": "Store ratings in store app",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store/reviews"
+          },
+          "response": []
+        },
+        {
+          "name": "Notification list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}notification"
+          },
+          "response": []
+        },
+        {
+          "name": "Unread notification count (red badge)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}notification/unread-count"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark notification read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}notification/{{notificationId}}/read"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete notification",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}notification/{{notificationId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Change password (current password required)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"CURRENT_PASSWORD\",\n  \"password\": \"NEW_PASSWORD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{url}}resetPassword"
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "type": "string",
+            "value": "{{storeToken}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Clients app",
+      "item": [
+        {
+          "name": "Register client",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/register",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"phone\":\"01000000000\",\"lat\":\"30.0444\",\"password\":\"PASSWORD\",\"email\":\"client@example.com\",\"long\":\"31.2357\",\"name\":\"Example Client\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login client",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"PASSWORD\",\"email\":\"client@example.com\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Follow store (login required)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/follow"
+          },
+          "response": []
+        },
+        {
+          "name": "Unfollow store",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}store/{{storeId}}/follow"
+          },
+          "response": []
+        },
+        {
+          "name": "Following tab list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/following"
+          },
+          "response": []
+        },
+        {
+          "name": "Rate store from store page",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/store/{{storeId}}/review",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"comment\":\"Great service\",\"rating\":5}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "My reviews tab",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/my-reviews"
+          },
+          "response": []
+        },
+        {
+          "name": "Open offer details (login required; response includes phone/WhatsApp and branches)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client/offers/{{offerId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Track offer detail click",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/offers/{{offerId}}/click"
+          },
+          "response": []
+        },
+        {
+          "name": "Update client profile (password change is optional)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}client/updateProfile",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"address\":\"Cairo address\",\"password\":\"NEW_PASSWORD\",\"phone\":\"01000000000\",\"lat\":\"30.0444\",\"long\":\"31.2357\",\"name\":\"Example Client\",\"current_password\":\"CURRENT_PASSWORD\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Notification list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}notification"
+          },
+          "response": []
+        },
+        {
+          "name": "Unread notification count",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}notification/unread-count"
+          },
+          "response": []
+        },
+        {
+          "name": "Mark notification read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}notification/{{notificationId}}/read"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete notification",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{url}}notification/{{notificationId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Change password (current password required)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"CURRENT_PASSWORD\",\n  \"password\": \"NEW_PASSWORD\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{url}}resetPassword"
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "type": "string",
+            "value": "{{clientToken}}"
+          }
+        ]
+      }
+    },
+    {
+      "name": "Admin",
+      "item": [
+        {
+          "name": "Categories",
+          "item": [
+            {
+              "name": "List categories",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{url}}category"
+              },
+              "response": []
+            },
+            {
+              "name": "Create category",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{url}}category",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "name_ar",
+                      "value": "قسم جديد",
+                      "type": "text"
+                    },
+                    {
+                      "key": "name_en",
+                      "value": "New category",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description_ar",
+                      "value": "وصف القسم",
+                      "type": "text"
+                    },
+                    {
+                      "key": "description_en",
+                      "value": "Category description",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Update category",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{url}}category/update",
+                "body": {
+                  "mode": "formdata",
+                  "formdata": [
+                    {
+                      "key": "id",
+                      "value": "{{categoryId}}",
+                      "type": "text"
+                    },
+                    {
+                      "key": "name_ar",
+                      "value": "قسم محدث",
+                      "type": "text"
+                    },
+                    {
+                      "key": "name_en",
+                      "value": "Updated category",
+                      "type": "text"
+                    }
+                  ]
+                }
+              },
+              "response": []
+            },
+            {
+              "name": "Delete category",
+              "request": {
+                "method": "DELETE",
+                "header": [],
+                "url": "{{url}}category/{{categoryId}}"
+              },
+              "response": []
+            }
+          ]
+        },
+        {
+          "name": "Dashboard login",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{url}}login",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\"password\":\"PASSWORD\",\"email\":\"admin@example.com\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get clients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}client"
+          },
+          "response": []
+        },
+        {
+          "name": "Get stores (optional nearest-first using lat/long)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{url}}store?lat={{lat}}&long={{long}}"
+          },
+          "response": []
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "type": "string",
+            "value": "{{token}}"
+          }
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "value": "http://127.0.0.1:8000/api/",
+      "key": "url"
+    },
+    {
+      "value": "YOUR_API_TOKEN",
+      "key": "apiToken"
+    },
+    {
+      "value": "",
+      "key": "token"
+    },
+    {
+      "value": "",
+      "key": "storeToken"
+    },
+    {
+      "value": "",
+      "key": "clientToken"
+    },
+    {
+      "value": "30.0444",
+      "key": "lat"
+    },
+    {
+      "value": "31.2357",
+      "key": "long"
+    },
+    {
+      "value": "2",
+      "key": "storeId"
+    },
+    {
+      "value": "1",
+      "key": "branchId"
+    },
+    {
+      "value": "1",
+      "key": "offerId"
+    },
+    {
+      "value": "1",
+      "key": "notificationId"
+    },
+    {
+      "value": "visitor-uuid",
+      "key": "visitorId"
+    },
+    {
+      "key": "categoryId",
+      "value": "1"
+    }
+  ]
 }

@@ -82,12 +82,19 @@ class AuthService
 
     public function resetPassword($request)
     {
+        $user = $this->getLoggedInUser();
 
-        $userId = $this->getLoggedInUser()->id;
-        $user = User::find($userId);
-        $user->password = $request['password']; 
+        if (!Hash::check($request['current_password'], $user->password)) {
+            throw new HttpResponseException($this->apiResponse(
+                null,
+                false,
+                __('validation.current_password'),
+                422
+            ));
+        }
+
+        $user->password = $request['password'];
         $user->save();
-        return;
     }
 
     public function deleteMyAccountAuthenticated(){

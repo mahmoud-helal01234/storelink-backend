@@ -6,6 +6,7 @@ use App\Http\Traits\ResponsesTrait;
 use App\Http\Controllers\Controller;
 use App\Http\Traits\FileUploadTrait;
 use App\Http\Services\Client\HomePageService;
+use App\Http\Requests\LocationRequest;
 
 class HomePageController extends Controller
 {
@@ -20,10 +21,10 @@ class HomePageController extends Controller
         $this->homePageService = new HomePageService();
     }
 
-    public function get()
+    public function get(LocationRequest $request)
     {
-
-        $homePageContent = $this->homePageService->get();
+        $location = $request->validated();
+        $homePageContent = $this->homePageService->get($location['lat'] ?? null, $location['long'] ?? null);
         return $this->apiResponse($homePageContent);
     }
 

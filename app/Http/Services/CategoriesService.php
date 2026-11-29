@@ -137,7 +137,6 @@ class CategoriesService
         $category = $this->getById($id);
         try {
             DB::beginTransaction();
-            $this->deleteCategoryProducts($id);
             $this->deleteCategoryAssignmentRelationsToStores($id);
             $category->delete();
             DB::commit();

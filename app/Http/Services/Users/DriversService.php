@@ -2,28 +2,15 @@
 
 namespace App\Http\Services\Users;
 
-<<<<<<< HEAD
-=======
-use Carbon\Carbon;
-use App\Models\Order;
->>>>>>> 92e74da04e455e1892cf056762f2cc93354b21c6
 use App\Models\Driver;
 use App\Models\ClientDriverRate;
 use App\Http\Traits\ResponsesTrait;
-use App\Http\Services\OrdersService;
 use App\Http\Traits\ArraySliceTrait;
 use App\Http\Traits\FileUploadTrait;
 
 
 use App\Http\Traits\LoggedInUserTrait;
-<<<<<<< HEAD
 use App\Http\Services\Users\UsersService;
-=======
-
-
-use App\Http\Services\Users\UsersService;
-use App\Http\Services\Orders\OrdersService;
->>>>>>> 92e74da04e455e1892cf056762f2cc93354b21c6
 use Illuminate\Http\Exceptions\HttpResponseException;
 
 class DriversService
@@ -33,24 +20,9 @@ class DriversService
     use ArraySliceTrait,LoggedInUserTrait;
     use FileUploadTrait;
     private $usersService;
-    private $ordersService;
     public function __construct()
     {
         $this->usersService = new UsersService();
-        $this->ordersService = new OrdersService();
-    }
-    //get drivers where orders_per_hour is less than or equal to the number of orders
-    public function getAviableDrivers(){
-        // $drivers = Driver::where('capacity_per_hour', '<=', Order::count())->get();
-        // return $drivers;
-    }
-    public function driverStatus($driverId){
-        // //select from orders table where driver_id = $driverId and pickup_start_date_time is from 1 hour or more than 1 hour
-        // $order = Order::where('driver_id', $driverId)
-        //         ->where('pickup_start_date_time', '>', Carbon::now()->subHours(1))
-        //         ->orWhere('delivery_start_date_time', '>', Carbon::now()->subHours(1))
-        //         ->first();
-
     }
     public function get($managerId = null)
     {

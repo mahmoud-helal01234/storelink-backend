@@ -1,0 +1,154 @@
+<?php
+
+namespace App\Http\Services;
+
+use App\Http\Traits\LoggedInUserTrait;
+use App\Http\Traits\ResponsesTrait;
+use App\Models\Store;
+use App\Models\StoreActivityEvent;
+use App\Models\StoreFollower;
+use App\Models\StoreReview;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\DB;
+
+class StoreEngagementService
+{
+    use LoggedInUserTrait, ResponsesTrait;
+
+    public function trackActivity($storeId, array $data)
+    {
+        $store = $this->getStore($storeId);
+        $user = $this->getLoggedInUser();
+        StoreActivityEvent::create([
+            'store_id' => $store->user_id,
+            'client_id' => $user && $user->role === 'client' ? $user->id : null,
+            'visitor_id' => $data['visitor_id'] ?? ($user ? 'user:' . $user->id : (string) \Illuminate\Support\Str::uuid()),
+            'event' => $data['event'],
+        ]);
+        return ['recorded' => true];
+    }
+
+    public function follow($storeId)
+    {
+        $user = $this->requireClient();
+        $store = $this->getStore($storeId);
+        StoreFollower::firstOrCreate(['store_id' => $store->user_id, 'client_id' => $user->id]);
+        return ['following' => true];
+    }
+
+    public function unfollow($storeId)
+    {
+        $user = $this->requireClient();
+        StoreFollower::where('store_id', $storeId)->where('client_id', $user->id)->delete();
+        return ['following' => false];
+    }
+
+    public function getFollowing()
+    {
+        $user = $this->requireClient();
+        return StoreFollower::with('store')
+            ->where('client_id', $user->id)
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    public function upsertReview($storeId, array $data)
+    {
+        $user = $this->requireClient();
+        $store = $this->getStore($storeId);
+        $review = StoreReview::updateOrCreate(
+            ['store_id' => $store->user_id, 'client_id' => $user->id],
+            ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]
+        );
+        return $review->load('client:id,name');
+    }
+
+    public function getMyReviews()
+    {
+        $user = $this->requireClient();
+        return StoreReview::with('store:user_id,name_en,name_ar')
+            ->where('client_id', $user->id)
+            ->orderByDesc('updated_at')
+            ->get();
+    }
+
+    public function getStoreReviews($storeId)
+    {
+        $store = $this->getStore($storeId);
+        return StoreReview::with('user.client:id,name')
+            ->where('store_id', $store->user_id)
+            ->orderByDesc('created_at')
+            ->get();
+    }
+
+    public function getStoreReviewsForOwner()
+    {
+        $user = $this->getLoggedInUser();
+        if (!$user || $user->role !== 'store') {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+        return $this->getStoreReviews($user->id);
+    }
+
+    public function getStoreStatistics()
+    {
+        $user = $this->getLoggedInUser();
+        if (!$user || $user->role !== 'store') {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+
+        $storeId = $user->id;
+        $events = StoreActivityEvent::where('store_id', $storeId)
+            ->select('event', DB::raw('COUNT(*) as total'))
+            ->groupBy('event')
+            ->pluck('total', 'event');
+
+        $offers = $user->store->offers()->orderByDesc('created_at')->get()->map(function ($offer) {
+            return [
+                'id' => $offer->id,
+                'name_ar' => $offer->name_ar,
+                'name_en' => $offer->name_en,
+                'view_count' => DB::table('store_offer_interactions')->where('store_offer_id', $offer->id)->where('event', 'view')->count(),
+                'click_count' => DB::table('store_offer_interactions')->where('store_offer_id', $offer->id)->where('event', 'click')->count(),
+                'notification_recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count(),
+            ];
+        });
+
+        return [
+            'store_view_count' => (int) ($events['view'] ?? 0),
+            'contact_click_count' => (int) ($events['facebook_click'] ?? 0)
+                + (int) ($events['instagram_click'] ?? 0)
+                + (int) ($events['website_click'] ?? 0)
+                + (int) ($events['whatsapp_click'] ?? 0)
+                + (int) ($events['phone_click'] ?? 0),
+            'contact_clicks' => [
+                'facebook' => (int) ($events['facebook_click'] ?? 0),
+                'instagram' => (int) ($events['instagram_click'] ?? 0),
+                'website' => (int) ($events['website_click'] ?? 0),
+                'whatsapp' => (int) ($events['whatsapp_click'] ?? 0),
+                'phone' => (int) ($events['phone_click'] ?? 0),
+            ],
+            'location_click_count' => (int) ($events['location_click'] ?? 0),
+            'follower_count' => StoreFollower::where('store_id', $storeId)->count(),
+            'offers' => $offers,
+        ];
+    }
+
+    private function getStore($storeId)
+    {
+        $store = Store::find($storeId);
+        if ($store === null) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
+        }
+        return $store;
+    }
+
+    private function requireClient()
+    {
+        $user = $this->getLoggedInUser();
+        if (!$user || $user->role !== 'client') {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
+        return $user;
+    }
+}

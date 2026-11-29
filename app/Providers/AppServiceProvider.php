@@ -2,7 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\ProductOption;
 use App\Http\Traits\ResponsesTrait;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
@@ -32,8 +31,6 @@ class AppServiceProvider extends ServiceProvider
     {
 
             JsonResource::withoutWrapping(); // tried both
-            
-        // Validator::extend('company_option', function ($attribute, $value, $parameters,$validationModel) {
 
         //     // $attribute is the input name
         //     // $value is the value sent with the input
@@ -41,9 +38,6 @@ class AppServiceProvider extends ServiceProvider
         //     // $validationModel : data from request used in validator
 
         //     // The user that's being edited, if any.
-
-
-        //     $product = ProductOption::with('product')->find($value)->product;
 
         //     // True means pass, false means fail validation.
         //     // If count is 0, that means the unique constraint passes.

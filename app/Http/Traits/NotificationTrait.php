@@ -61,7 +61,6 @@ trait NotificationTrait
         if (!$response->successful() || empty($result['id'])) {
             \Illuminate\Support\Facades\Log::error('OneSignal rejected notification', [
                 'app' => $app,
-                'order_id' => $data_send['order_id'] ?? null,
                 'status' => $response->status(),
                 'errors' => $result['errors'] ?? null,
             ]);

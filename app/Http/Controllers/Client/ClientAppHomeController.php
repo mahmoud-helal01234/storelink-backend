@@ -6,6 +6,7 @@ use App\Http\Traits\ResponsesTrait;
 use App\Http\Controllers\Controller;
 use App\Http\Services\Client\ClientAppHomeService;
 use App\Http\Traits\FileUploadTrait;
+use App\Http\Requests\LocationRequest;
 
 class ClientAppHomeController extends Controller
 {
@@ -20,10 +21,10 @@ class ClientAppHomeController extends Controller
         $this->clientAppHomeService = new ClientAppHomeService();
     }
 
-    public function get()
+    public function get(LocationRequest $request)
     {
-
-        $offersPageContent = $this->clientAppHomeService->get();
+        $location = $request->validated();
+        $offersPageContent = $this->clientAppHomeService->get($location['lat'] ?? null, $location['long'] ?? null);
         return $this->apiResponse($offersPageContent);
     }
 

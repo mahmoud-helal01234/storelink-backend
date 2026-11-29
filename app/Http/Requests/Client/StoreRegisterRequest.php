@@ -56,7 +56,8 @@ class StoreRegisterRequest extends FormRequest
             'long'                  => 'required|numeric',
             'logo_image'            =>  'sometimes|' . FormRequestRulesConstant::ImageValidation,
             'cover_image'           =>  'sometimes|' . FormRequestRulesConstant::ImageValidation,
-            'address'               => 'required|string|max:255',
+            'address_ar'            => 'required|string|max:255',
+            'address_en'            => 'required|string|max:255',
             'name_en'               => 'required|string|max:100',
             'name_ar'               => 'required|string|max:100',
             'delivery_charge'       => 'required|string|max:100',
@@ -64,6 +65,13 @@ class StoreRegisterRequest extends FormRequest
             'second_phone_number'   => 'sometimes|string|max:13',
             'whatsapp_number'       => 'sometimes|string|max:13',
             'telegram_number'       => 'sometimes|string|max:13',
+            'description_ar'        => 'sometimes|nullable|string|max:2000',
+            'description_en'        => 'sometimes|nullable|string|max:2000',
+            'facebook_url'          => 'sometimes|nullable|url|max:255',
+            'instagram_url'         => 'sometimes|nullable|url|max:255',
+            'website_url'           => 'sometimes|nullable|url|max:255',
+            'interior_images'       => 'sometimes|array|min:5|max:10',
+            'interior_images.*'     => 'required|' . FormRequestRulesConstant::ImageValidation,
             'delivery_type'         => ['required', Rule::in(['no_delivery', 'free_delivery', 'based_on_location', 'fixed_price'])]
         ];
     }
@@ -83,8 +91,8 @@ class StoreRegisterRequest extends FormRequest
             'long.required' => __('validation.long.required'),
             'password.required' => __('validation.password.required'),
             'password.min' => __('validation.password.min'),
-            'address.required' => __('validation.address.required'),
-            'address.max' => __('validation.address.max'),
+            'address_ar.required' => __('validation.address.required'),
+            'address_en.required' => __('validation.address.required'),
         ];
     }
 

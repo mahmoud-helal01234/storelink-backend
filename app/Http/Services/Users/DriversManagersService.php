@@ -11,11 +11,6 @@ use App\Http\Traits\LoggedInUserTrait;
 use App\Http\Services\Users\UsersService;
 use App\Http\Services\Users\DriversService;
 use Illuminate\Http\Exceptions\HttpResponseException;
-<<<<<<< HEAD
-use App\Http\Services\CompaniesWorkingWithDriverManagersService;
-=======
-use App\Http\Services\Orders\CompaniesWorkingWithDriverManagersService;
->>>>>>> 92e74da04e455e1892cf056762f2cc93354b21c6
 
 class DriversManagersService
 {
@@ -135,7 +130,6 @@ class DriversManagersService
         $user = $this->getLoggedInUser();
 
             if($this->usersService->canUserDeleteUser($user,$id)){
-                $this->deleteChild($driversManager);
                 $driversManager->user->delete();
                 $driversManager->delete();
             }else{
@@ -146,12 +140,5 @@ class DriversManagersService
 
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.cannot_delete')));
         }
-    }
-    private $companiesWorkingWithDriversManager;
-    public function deleteChild($driversManager){
-
-        $this->companiesWorkingWithDriversManager = new CompaniesWorkingWithDriverManagersService();
-        $this->companiesWorkingWithDriversManager->deleteChildren(driversManagerId: $driversManager->user_id);
-
     }
 }

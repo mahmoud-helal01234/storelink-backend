@@ -10,8 +10,6 @@ use App\Http\Traits\LoggedInUserTrait;
 use App\Http\Traits\ResponsesTrait;
 use App\Models\Client;
 use App\Models\ConfirmationCode;
-use App\Models\Order;
-use App\Models\Review;
 use App\Models\User;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
@@ -298,20 +296,11 @@ class ClientsService
             $avatarPath = $client->avatar;
             $client->delete();
             $this->deleteFile($avatarPath);
-            $this->deleteRelatedData($id);
         } catch (\Exception $ex) {
 
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.cannot_delete')));
         }
     }
-    private function deleteRelatedData($clientId)
-    {
-        // delete related data such as orders, reviews, etc.
-        Order::where('client_id', $clientId)->delete();
-        Review::where('client_id', $clientId)->delete();
-        
-    }
-
     public function socialLogin($data)
     {
         

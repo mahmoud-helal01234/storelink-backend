@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\DeleteMyAccountAuthenticatedRequest;
 use App\Http\Requests\Auth\DeleteMyAccountRequest;
+use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\OneSignalDeviceIdStoreRequest;
 use App\Http\Requests\Auth\ResetPasswordRequest;
@@ -154,7 +155,7 @@ class AuthController extends Controller
         return $this->apiResponse($CreatedUser, true, __('success.login'));
     }
 
-    public function resetPassword(ResetPasswordRequest $request)
+    public function resetPassword(ChangePasswordRequest $request)
     {
 
         $data = $request->validated();

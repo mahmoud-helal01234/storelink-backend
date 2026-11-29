@@ -2,7 +2,6 @@
 
 namespace App\Http\Services\PagesContent;
 
-use App\Models\Review;
 use App\Models\SocialLink;
 use App\Models\LandingPageContent;
 use App\Models\LandingSliderImage;

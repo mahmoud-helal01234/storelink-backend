@@ -26,7 +26,14 @@ class Store extends Model
         'second_phone_number',
         'whatsapp_number',
         'telegram_number',
-        'delivery_type'
+        'delivery_type',
+        'address_ar',
+        'address_en',
+        'description_ar',
+        'description_en',
+        'facebook_url',
+        'instagram_url',
+        'website_url'
     ];
 
     public function setLogoImageAttribute($value)
@@ -39,24 +46,34 @@ class Store extends Model
         $this->attributes['cover_image'] = $this->uploadFile($value, 'images/products', $this->attributes['cover_image'] ?? "");
     }
 
-    public function categories()
-    {
-        return $this->belongsToMany(Category::class, 'store_category', 'store_id', 'category_id');
-    }
-
-    public function orders()
-    {
-        return $this->hasMany(Order::class, 'store_id', 'user_id');
-    }
-
-    public function promoCodes()
-    {
-        return $this->hasMany(PromoCode::class, 'store_id', 'user_id');
-    }
-
     public function user()
     {
 
         return $this->belongsTo(User::class, 'user_id', 'id');
+    }
+
+    public function branches()
+    {
+        return $this->hasMany(StoreBranch::class, 'store_id', 'user_id');
+    }
+
+    public function interiorImages()
+    {
+        return $this->hasMany(StoreInteriorImage::class, 'store_id', 'user_id');
+    }
+
+    public function followers()
+    {
+        return $this->belongsToMany(User::class, 'store_follows', 'store_id', 'client_id')->withTimestamps();
+    }
+
+    public function reviews()
+    {
+        return $this->hasMany(StoreReview::class, 'store_id', 'user_id');
+    }
+
+    public function offers()
+    {
+        return $this->hasMany(StoreOffer::class, 'store_id', 'user_id');
     }
 }

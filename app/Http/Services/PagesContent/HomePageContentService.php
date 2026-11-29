@@ -2,7 +2,6 @@
 
 namespace App\Http\Services\PagesContent;
 
-use App\Models\Review;
 use App\Models\SocialLink;
 use App\Models\HomePageContent;
 use App\Models\HomeSliderImage;
@@ -34,7 +33,6 @@ class HomePageContentService
         $data = HomePageContent::first();
         $data['floating_social_link'] = FloatingSocialLink::where('active', 1)->orderBy('created_at', 'DESC')->select('img_path')->get();
         $data['social_links'] = SocialLink::where('active', 1)->orderBy('created_at', 'DESC')->select('img_path')->get();
-        $data['reviews'] = Review::where('active', 1)->orderBy('created_at', 'DESC')->select('img_path')->get();
 
         return $data;
     }

@@ -37,6 +37,34 @@ class StoresWorkingHoursService
         return $storeWorkingHours;
     }
 
+    public function attachToStores($stores)
+    {
+        if ($stores->isEmpty()) {
+            return $stores;
+        }
+
+        $days = WeekDay::all()->sortBy(function ($day) {
+            return array_search((int) $day->id, [6, 7, 1, 2, 3, 4, 5]);
+        })->values();
+        $hoursByStore = StoreWorkingHour::whereIn('store_id', $stores->modelKeys())
+            ->get()->groupBy('store_id');
+
+        foreach ($stores as $store) {
+            $hoursByDay = $hoursByStore->get($store->getKey(), collect())->keyBy('week_day_id');
+            $store->setAttribute('working_hours', $days->map(function ($day) use ($hoursByDay) {
+                $hours = $hoursByDay->get($day->id);
+
+                return array_merge($day->toArray(), [
+                    'from' => $hours ? $hours->from : null,
+                    'to' => $hours ? $hours->to : null,
+                    'full_day' => $hours ? $hours->full_day : null,
+                ]);
+            }));
+        }
+
+        return $stores;
+    }
+
     // this function updates the working hours of the logged-in user's store only
     public function updateMyWorkingHours($storeWorkingHoursList)
     {

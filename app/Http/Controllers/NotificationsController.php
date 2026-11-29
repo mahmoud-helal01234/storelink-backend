@@ -21,29 +21,23 @@ class NotificationsController extends Controller
         $this->notificationsService = new NotificationsService();
     }
 
-    public function test()
-    {
-
-        $notificationsService = new NotificationsService();
-
-        $notificationsService->create([
-            'user_id' => 2,
-            'order_id' => 2,
-            'title_en' => "New order placed #" . 2,
-            'title_ar' => "تم تقديم طلب جديد " . 2,
-            'body_en' => "A new order has been placed by " . "Client Name",
-            'body_ar' => "تم تقديم طلب جديد بواسطة " . "client name",
-        ], "store");
-
-        return $this->apiResponse();
-    }
-
     public function get()
     {
 
 
         $notifications = $this->notificationsService->get();
         return $this->apiResponse($notifications);
+    }
+
+    public function getUnreadCount()
+    {
+        return $this->apiResponse(['count' => $this->notificationsService->getUnreadCount()]);
+    }
+
+    public function markAsRead($id)
+    {
+        $this->notificationsService->markAsRead($id);
+        return $this->apiResponse(null, true, __('success.updated'));
     }
 
     // public function create(StoreRequest $request)

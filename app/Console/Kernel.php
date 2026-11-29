@@ -3,16 +3,11 @@
 namespace App\Console;
 
 use Illuminate\Console\Scheduling\Schedule;
-use App\Console\Commands\DeleteLocationsDaily;
 use Illuminate\Foundation\Console\Kernel as ConsoleKernel;
 
 class Kernel extends ConsoleKernel
 {
 
-
-    protected $commands = [
-        DeleteLocationsDaily::class
-    ];
 
 
 
@@ -26,7 +21,6 @@ class Kernel extends ConsoleKernel
     {
         // $schedule->command('inspire')->hourly();
         // $schedule->command('locations:deleteLocationsDaily')->everyMinute();
-        $schedule->command('locations:deleteLocationsDaily')->daily();
         // $schedule->command('locations:deleteLocationsDaily')->dailyAt('12:00');
 
 

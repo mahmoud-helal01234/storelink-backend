@@ -2,231 +2,125 @@
 
 namespace App\Http\Services\Users;
 
-use App\Models\Company;
-use App\Models\ClientCompanyRate;
-use Illuminate\Support\Facades\DB;
-use App\Http\Traits\ResponsesTrait;
+use App\Http\Services\Users\UsersService;
 use App\Http\Traits\ArraySliceTrait;
 use App\Http\Traits\FileUploadTrait;
-use App\Http\Services\ProductsService;
 use App\Http\Traits\LoggedInUserTrait;
-use App\Http\Services\Users\UsersService;
-<<<<<<< HEAD
-use App\Http\Services\CompaniesCategoriesService;
+use App\Http\Traits\ResponsesTrait;
+use App\Models\Company;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use App\Http\Services\CompaniesWorkingWithDriverManagersService;
-=======
-use App\Http\Services\Products\ProductsService;
-use Illuminate\Http\Exceptions\HttpResponseException;
-use App\Http\Services\Products\CompaniesCategoriesService;
-use App\Http\Services\Orders\CompaniesWorkingWithDriverManagersService;
->>>>>>> 92e74da04e455e1892cf056762f2cc93354b21c6
 
 class CompaniesService
 {
+    use ResponsesTrait, FileUploadTrait, ArraySliceTrait, LoggedInUserTrait;
 
-    use ResponsesTrait;
-    use FileUploadTrait;
-    use ArraySliceTrait;
-    use LoggedInUserTrait;
     private $usersService;
-    private $proudctsService;
-    private $companiesWorkingWithDriversManager;
-    private $companiesCategoriesService;
+
     public function __construct()
     {
         $this->usersService = new UsersService();
     }
 
-    public function getCompanyRates($companyId)
+    public function get($countryId = null, $companyId = null)
     {
-
-        $data['company_rates'] = DB::select("
-                    SELECT base_orders_rates.name_ar,base_orders_rates.name_en, COUNT(value) AS rates, SUM(value) / COUNT(*) AS rate  FROM `base_orders_rates` LEFT JOIN orders_have_base_orders_rates ON base_orders_rates.id = orders_have_base_orders_rates.base_orders_rate_id LEFT JOIN orders ON orders.id = orders_have_base_orders_rates.order_id AND orders.company_id=" . $companyId . "  GROUP BY base_orders_rate_id ");
-        return $data;
-    }
-
-    public function get($categoryId = null, $countryId = null, $companyId= null, $cityId = null)
-    {
-
         $user = $this->getLoggedInUser();
-        switch ($user->role) {
-            case "admin":
-                $data = Company::when($countryId != null, function ($query) use ($countryId) {
-                    $query->where('country_id', $countryId);
-                })->when($companyId != null, function ($query) use ($companyId) {
-                    $query->where('user_id', $companyId);
-                })->when($categoryId != null , function ($query)use ($categoryId){
-                    $query->with('categories', function ($query) use ($categoryId){
-                        $query->when($categoryId != null, function ($query) use ($categoryId) {
-                            $query->where('category_id', $categoryId);
-                        });
-                    });
-                })->with('user')->get();
-                break;
-            case "country_manager":
+        $companies = Company::with('user');
 
-                ///// GET ALL COMPANIES IN A COUNTRY
-                $data= Company::where('country_id', $user->countryManager->country_id)->with('user')->get();
-                /////
-                break;
-            case "client": // tested and done
-
-
-                $data = DB::select('SELECT (SELECT count(*) FROM orders_have_base_orders_rates
-                JOIN orders ON orders.id = orders_have_base_orders_rates.order_id AND orders.company_id=companies.user_id)
-                AS rates,(SELECT sum(orders_have_base_orders_rates.value) / count(*) FROM orders_have_base_orders_rates
-                JOIN orders ON orders.id = orders_have_base_orders_rates.order_id AND orders.company_id=companies.user_id)
-                AS rate ,companies.user_id as id,name,logo_path,orders_per_hour FROM  companies
-                JOIN companies_categories ON companies.user_id = companies_categories.company_id
-                AND companies_categories.category_id = ' . $categoryId . '
-                JOIN companies_deliver_to_cities ON companies.user_id = companies_deliver_to_cities.company_id
-                AND companies_deliver_to_cities.city_id=' . $cityId . '
-                JOIN users ON companies.user_id = users.id
-                ');
-
-
-
-                break;
+        if ($user->role === 'country_manager') {
+            $companies->where('country_id', $user->countryManager->country_id);
+        } elseif ($user->role === 'company') {
+            $companies->where('user_id', $user->id);
+        } elseif ($user->role === 'admin') {
+            $companies->when($countryId !== null, function ($query) use ($countryId) {
+                $query->where('country_id', $countryId);
+            });
+            $companies->when($companyId !== null, function ($query) use ($companyId) {
+                $query->where('user_id', $companyId);
+            });
+        } else {
+            return collect();
         }
-        return $data;
+
+        return $companies->get();
     }
 
     public function getById($id)
     {
-
-        $category = Company::find($id);
-
-        if ($category == null)
+        $company = Company::find($id);
+        if ($company === null) {
             throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist')));
-        return $category;
+        }
+        return $company;
     }
-
-
 
     public function create($data)
     {
-        $user = $this->array_slice_assoc($data, ['name', 'email', 'phone', 'password']);
+        $userData = $this->array_slice_assoc($data, ['name', 'email', 'phone', 'password']);
+        $createdUser = null;
+
         try {
-
-            $createdUser = $this->usersService->create($user, 'company');
-
-            $company = $this->array_slice_assoc($data, ['orders_per_hour', 'logo_path', 'cover_path', 'country_id', 'name_ar', 'name_en']);
-            $company['user_id'] = $createdUser->id;
-            $createdCompany = Company::create($company);
-            return $createdCompany;
-
+            $createdUser = $this->usersService->create($userData, 'company');
+            $companyData = $this->array_slice_assoc($data, ['orders_per_hour', 'logo_path', 'cover_path', 'country_id', 'name_ar', 'name_en']);
+            $companyData['user_id'] = $createdUser->id;
+            return Company::create($companyData);
         } catch (\Exception $ex) {
-            $createdUser->delete();
-            throw new HttpResponseException($this->apiResponse(status:false));
+            if ($createdUser !== null) {
+                $createdUser->delete();
+            }
+            throw new HttpResponseException($this->apiResponse(status: false));
         }
     }
 
-
-    public function createClientRate($data)
+    public function update($data)
     {
-
-        $data['client_id'] = $this->getLoggedInUser()->id; // should be client
-        $createdRate = ClientCompanyRate::updateOrCreate(
-            ['base_companies_rate_id' => $data['base_companies_rate_id'], 'company_id' => $data['company_id'], 'client_id' => $data['client_id']],
-            ['value' => $data['value']]
-        );
-    }
-
-
-    public function update($newCompany)
-    {
-
-        $company = $this->getById($newCompany['id']);
-
+        $company = $this->getById($data['id']);
         try {
-
-            $user = $this->array_slice_assoc($newCompany, ['phone','name','email','password','active']);
-            $user['id'] = $company->user_id;
-            $this->usersService->update($user);
-            $company->update($newCompany);
-
+            $userData = $this->array_slice_assoc($data, ['phone', 'name', 'email', 'password', 'active']);
+            $userData['id'] = $company->user_id;
+            $this->usersService->update($userData);
+            $company->update($data);
             return $company;
-
         } catch (\Exception $ex) {
-
-            throw new HttpResponseException($this->apiResponse(status:false));
+            throw new HttpResponseException($this->apiResponse(status: false));
         }
     }
 
     public function delete($id)
     {
-
         $company = $this->getById($id);
         $user = $this->getLoggedInUser();
+
         try {
-
-            if($this->usersService->canUserDeleteUser($user,$id)){
-
-                if($this->canUserCreateOrDeleteCompany($company->country_id)){
-                    $this->deleteChild($company);
-                    $company->delete();
-                }
-            }else{
-
+            if (!$this->usersService->canUserDeleteUser($user, $id) || !$this->canUserCreateOrDeleteCompany($company->country_id)) {
                 throw new HttpResponseException($this->apiResponse(null, false, __('valiedation.not_allowed_to_delete')));
             }
 
-
-
-               ////////// CAN BE RESTORED
-            //$logoPath = $company->logo_path;
-            //$this->deleteFile($logoPath);
-              ///////////////////////////
+            $this->deleteChild($company);
+            $company->delete();
+        } catch (HttpResponseException $ex) {
+            throw $ex;
         } catch (\Exception $ex) {
-
             throw new HttpResponseException($this->apiResponse(null, false, __('valiedation.not_allowed_to_delete')));
         }
     }
-    public function canUserCreateOrDeleteCompany($countryId){
 
+    public function canUserCreateOrDeleteCompany($countryId)
+    {
         $user = $this->getLoggedInUser();
-        switch ($user->role) {
-            case "admin":
-                return true;
-            case "country_manager":
-                //dd($user->countryManager->country_id , $countryId);
-                if($user->countryManager->country_id == $countryId)
-                return true;
-        }
-
+        return $user->role === 'admin'
+            || ($user->role === 'country_manager' && (int) $user->countryManager->country_id === (int) $countryId);
     }
 
-    public function deleteChild($company){
-
-        $this->companiesCategoriesService = new CompaniesCategoriesService;
-        $this->companiesCategoriesService->deleteChildren(companyId: $company->user_id);
-
-        $this->companiesWorkingWithDriversManager = new CompaniesWorkingWithDriverManagersService;
-        $this->companiesWorkingWithDriversManager->deleteChildren(companyId: $company->user_id);
-
-        $this->proudctsService = new ProductsService;
-        $this->proudctsService->deleteChildren(companyId: $company->user_id);
-
-        //// DELETE CLIENTS COMPANY RATES
-        ClientCompanyRate::where('company_id', $company->user_id)->delete();
-
-        ///// DELETE IN USER TABLE
+    public function deleteChild($company)
+    {
         $company->user->delete();
-
     }
-    public function canUserUpdateCompany($companyId){
 
+    public function canUserUpdateCompany($companyId)
+    {
         $user = $this->getLoggedInUser();
         $company = $this->getById($companyId);
-        switch ($user->role) {
-            case "admin":
-                return true;
-            case "country_manager":
-                //dd($user->countryManager->country_id , $company->country_id);
-                if($user->countryManager->country_id == $company->country_id)
-                return true;
-        }
-
+        return $user->role === 'admin'
+            || ($user->role === 'country_manager' && (int) $user->countryManager->country_id === (int) $company->country_id);
     }
 }
