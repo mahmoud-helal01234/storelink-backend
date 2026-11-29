@@ -12,6 +12,7 @@ return [
     | as the size rules. Feel free to tweak each of these messages here.
     |
     */
+    'last_active_offer_branch' => 'This branch cannot be deleted because it is the last participating branch in an active offer. Please add another branch to the offer or delete the offer first.',
     'used_before' => 'Used before',
     'promo_code_expired' => 'This promo code has expired.',
     'promo_code_used_before' => 'You have already used this promo code.',

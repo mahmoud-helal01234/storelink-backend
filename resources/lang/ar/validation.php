@@ -12,6 +12,7 @@ return [
     | as the size rules. Feel free to tweak each of these messages here.
     |
     */
+    'last_active_offer_branch' => 'لا يمكن حذف هذا الفرع لأنه آخر فرع مشارك في عرض سارٍ. يرجى إضافة فرع آخر إلى العرض أو حذف العرض أولاً.',
     'used_before' => 'تم الاستخدام من قبل',
     'promo_code_expired' => 'انتهت صلاحية رمز الخصم.',
     'promo_code_used_before' => 'لقد استخدمت رمز الخصم هذا من قبل.',

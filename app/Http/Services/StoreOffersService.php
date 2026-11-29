@@ -82,13 +82,14 @@ class StoreOffersService
         $storeId = $this->requireStore()->id;
         $branchIds = $data['branches'];
         unset($data['branches']);
-        $this->assertBranchesBelongToStore($branchIds, $storeId);
         $this->assertCategoryBelongsToStore($data['category_id'], $storeId);
         $data['store_id'] = $storeId;
 
         $this->assertOfferValue($data['offer_type'], $data['display_value']);
 
-        return DB::transaction(function () use ($data, $branchIds) {
+        return DB::transaction(function () use ($data, $branchIds, $storeId) {
+            Store::whereKey($storeId)->lockForUpdate()->firstOrFail();
+            $this->assertBranchesBelongToStore($branchIds, $storeId);
             $offer = StoreOffer::create($data);
             $offer->branches()->sync($branchIds);
             return $offer->load(['branches', 'category']);
@@ -98,27 +99,28 @@ class StoreOffersService
     public function update($id, array $data)
     {
         $storeId = $this->requireStore()->id;
-        $offer = $this->getOwnedOffer($id, $storeId);
-        $branchIds = $data['branches'] ?? null;
-        $categoryId = $data['category_id'] ?? null;
-        unset($data['branches']);
 
-        $startsAt = $data['starts_at'] ?? $offer->starts_at;
-        $endsAt = $data['ends_at'] ?? $offer->ends_at;
-        if (Carbon::parse($endsAt)->lessThanOrEqualTo(Carbon::parse($startsAt))) {
-            throw new HttpResponseException($this->apiResponse(null, false, 'The end date must be after the start date.', 422));
-        }
+        return DB::transaction(function () use ($id, $data, $storeId) {
+            Store::whereKey($storeId)->lockForUpdate()->firstOrFail();
+            $offer = $this->getOwnedOffer($id, $storeId);
+            $branchIds = $data['branches'] ?? null;
+            $categoryId = $data['category_id'] ?? null;
+            unset($data['branches']);
 
-        if ($branchIds !== null) {
-            $this->assertBranchesBelongToStore($branchIds, $storeId);
-        }
-        if ($categoryId !== null) {
-            $this->assertCategoryBelongsToStore($categoryId, $storeId);
-        }
+            $startsAt = $data['starts_at'] ?? $offer->starts_at;
+            $endsAt = $data['ends_at'] ?? $offer->ends_at;
+            if (Carbon::parse($endsAt)->lessThanOrEqualTo(Carbon::parse($startsAt))) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'The end date must be after the start date.', 422));
+            }
 
-        $this->assertOfferValue($data['offer_type'] ?? $offer->offer_type, $data['display_value'] ?? $offer->display_value);
+            if ($branchIds !== null) {
+                $this->assertBranchesBelongToStore($branchIds, $storeId);
+            }
+            if ($categoryId !== null) {
+                $this->assertCategoryBelongsToStore($categoryId, $storeId);
+            }
 
-        return DB::transaction(function () use ($offer, $data, $branchIds) {
+            $this->assertOfferValue($data['offer_type'] ?? $offer->offer_type, $data['display_value'] ?? $offer->display_value);
             $offer->update($data);
             if ($branchIds !== null) {
                 $offer->branches()->sync($branchIds);
