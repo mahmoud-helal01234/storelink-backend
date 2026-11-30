@@ -56,7 +56,8 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
 
     Route::post('deleteMyAccount', 'AuthController@deleteMyAccount');
 
-    Route::delete('deleteMyAccount', 'AuthController@deleteMyAccountAuthenticated');
+    Route::delete('deleteMyAccount', 'AuthController@deleteMyAccountAuthenticated')
+        ->middleware('authenticate-deactivated:client,store');
 
 
     Route::post('client/social_login', 'ClientsController@socialLogin');

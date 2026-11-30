@@ -79,6 +79,9 @@ class StoresAdsService
         Log::info("start update store ad");
 
         $storeAd = $this->getById($newStoreAd['id']);
+        if (!$this->isLoggedInUserStore() || (int) $storeAd->store_id !== (int) $this->getLoggedInUserStoreId()) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('auth.authorization.not_authorized'), 403));
+        }
 
         try {
 

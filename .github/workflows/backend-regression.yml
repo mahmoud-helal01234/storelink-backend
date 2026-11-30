@@ -41,5 +41,6 @@ jobs:
           php -l app/Http/Controllers/ClientsController.php
           php -l app/Http/Services/ClientsService.php
           php -l tests/Feature/StoreReviewsTest.php
+      - run: vendor/bin/phpunit tests/Feature/FlutterApiContractTest.php
       - run: vendor/bin/phpunit tests/Feature/StoreReviewsTest.php
       - run: vendor/bin/phpunit tests/Unit/StoreWorkingHoursTest.php

@@ -638,4 +638,75 @@ class StoreReviewsTest extends TestCase
         $this->postJson('/api/store/offers', array_replace($payload, ['buy_quantity' => 1, 'free_quantity' => 2]))->assertStatus(422);
         $this->assertDatabaseCount('store_offers', 0);
     }
+
+    public function test_flutter_profile_read_after_update_returns_nested_models(): void
+    {
+        DB::statement('ALTER TABLE users ADD COLUMN is_social INTEGER DEFAULT 0');
+        DB::statement('ALTER TABLE users ADD COLUMN email TEXT');
+        DB::statement('ALTER TABLE users ADD COLUMN updated_at TEXT');
+        DB::table('users')->where('id', 201)->update(['email' => 'client@example.test']);
+        $this->loginAs(201);
+        $this->postJson('/api/client/updateProfile', ['name' => 'Updated', 'phone' => '123'])
+            ->assertOk()->assertExactJson(['status' => true, 'data' => null, 'message' => 'Updated successfully']);
+        $this->postJson('/api/client/me')->assertOk()->assertJsonPath('status', true)
+            ->assertJsonPath('data.id', 201)->assertJsonPath('data.email', 'client@example.test')
+            ->assertJsonPath('data.role', 'client')->assertJsonPath('data.client.name', 'Updated')
+            ->assertJsonPath('data.client.phone', '123');
+        $this->loginAs(101);
+        $this->postJson('/api/store/me')->assertOk()->assertJsonPath('data.id', 101)
+            ->assertJsonPath('data.role', 'store')->assertJsonPath('data.store.user_id', 101)
+            ->assertJsonStructure(['data' => ['store' => ['branches', 'interior_images']]]);
+    }
+
+    public function test_notification_operations_are_scoped_and_read_is_idempotent(): void
+    {
+        DB::statement('CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id INTEGER, title_ar TEXT, title_en TEXT, body_ar TEXT, body_en TEXT, read_at TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
+        DB::table('notifications')->insert([
+            ['id' => 1, 'user_id' => 201, 'title_en' => 'First'],
+            ['id' => 2, 'user_id' => 202, 'title_en' => 'Private'],
+        ]);
+        $this->loginAs(201);
+        $this->getJson('/api/notification')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 1);
+        $this->getJson('/api/notification/unread-count')->assertOk()->assertJsonPath('data.count', 1);
+        $this->postJson('/api/notification/2/read')->assertForbidden();
+        $this->deleteJson('/api/notification/2')->assertJsonPath('status', false);
+        $this->postJson('/api/notification/1/read')->assertOk()->assertJsonPath('status', true);
+        $readAt = DB::table('notifications')->where('id', 1)->value('read_at');
+        $this->assertNotNull($readAt);
+        $this->postJson('/api/notification/1/read')->assertOk();
+        $this->assertSame($readAt, DB::table('notifications')->where('id', 1)->value('read_at'));
+        $this->getJson('/api/notification/unread-count')->assertOk()->assertJsonPath('data.count', 0);
+        $this->assertDatabaseHas('notifications', ['id' => 2, 'read_at' => null]);
+    }
+
+    public function test_store_ad_update_cannot_modify_another_stores_ad(): void
+    {
+        DB::statement('CREATE TABLE stores_ads (id INTEGER PRIMARY KEY, store_id INTEGER, image TEXT, description_ar TEXT, description_en TEXT, active INTEGER, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
+        DB::table('stores_ads')->insert(['id' => 1, 'store_id' => 102, 'description_en' => 'Original', 'active' => 1]);
+        $this->loginAs(101);
+        $this->postJson('/api/stores_ads/update', ['id' => 1, 'description_en' => 'Unauthorized'])->assertForbidden();
+        $this->assertDatabaseHas('stores_ads', ['id' => 1, 'description_en' => 'Original']);
+        $this->loginAs(102);
+        $this->postJson('/api/stores_ads/update', ['id' => 1, 'description_en' => 'Updated'])
+            ->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseHas('stores_ads', ['id' => 1, 'description_en' => 'Updated']);
+    }
+
+    public function test_guest_cannot_delete_account_without_authentication(): void
+    {
+        $this->deleteJson('/api/deleteMyAccount')->assertUnauthorized();
+        $this->assertDatabaseCount('users', 4);
+    }
+
+    public function test_real_jwt_client_token_authenticates_and_cannot_access_owner_endpoints(): void
+    {
+        config(['auth.guards.authenticate.driver' => 'jwt', 'auth.guards.authenticate-clients.driver' => 'jwt']);
+        Auth::forgetGuards();
+        $token = Auth::guard('authenticate')->login(User::findOrFail(201));
+        Auth::forgetGuards();
+        $this->withToken($token)->postJson('/api/client/me')->assertOk()
+            ->assertJsonPath('data.id', 201)->assertJsonPath('data.role', 'client');
+        Auth::forgetGuards();
+        $this->withToken($token)->getJson('/api/store/offers')->assertForbidden();
+    }
 }
