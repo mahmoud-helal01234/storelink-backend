@@ -1,0 +1,100 @@
+name: QA production read-only API checks
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/qa-production-readonly.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-api-qa:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Exercise public and unauthenticated GET endpoints without production writes
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import urllib.request
+          import urllib.error
+          import math
+          from collections import Counter
+
+          BASE = 'https://backend.shopround.net/api/'
+          # Coordinates below are synthetic QA inputs, not any user's location.
+          # No login, OTP, notification dispatch, authenticated write, or deletion.
+          cases = [
+              ('LIVE-01', 'category', 200, True, 'en', None),
+              ('LIVE-02', 'category', 200, True, 'ar', None),
+              ('LIVE-03', 'store', 200, True, 'en', None),
+              ('LIVE-04', 'store?lat=30&long=31', 200, True, 'ar', None),
+              ('LIVE-05', 'store?lat=91&long=31', 200, False, 'en', None),
+              ('LIVE-06', 'stores_ads', 200, True, 'en', None),
+              ('LIVE-07', 'terms_and_conditions', 200, True, 'ar', None),
+              ('LIVE-08', 'privacy_policies', 200, True, 'en', None),
+              ('LIVE-09', 'client/offers', 200, True, 'en', 'offers'),
+              ('LIVE-10', 'client/offers?lat=30&long=31', 200, True, 'ar', 'distance'),
+              ('LIVE-11', 'client/offers?search=shopround-qa-no-match-9f32', 200, True, 'en', 'offers'),
+              ('LIVE-12', 'client/offers?lat=30', 422, False, 'en', None),
+              ('LIVE-13', 'client/offers?category_id=0', 422, False, 'ar', None),
+              ('LIVE-14', 'client/following', 401, False, 'en', None),
+              ('LIVE-15', 'client/my-reviews', 401, False, 'ar', None),
+              ('LIVE-16', 'client/offers/2147483647', 401, False, 'en', None),
+              ('LIVE-17', 'store/branches', 401, False, 'en', None),
+              ('LIVE-18', 'store/statistics', 401, False, 'en', None),
+              ('LIVE-19', 'store/offers', 401, False, 'en', None),
+              ('LIVE-20', 'notification/unread-count', 401, False, 'en', None),
+          ]
+          counts = Counter()
+          for case_id, path, expected_http, expected_status, lang, mode in cases:
+              try:
+                  request = urllib.request.Request(BASE + path, headers={
+                      'Accept': 'application/json', 'Accept-Language': lang,
+                      'Cache-Control': 'no-cache', 'User-Agent': 'ShopRound-QA/1.0',
+                  }, method='GET')
+                  try:
+                      response = urllib.request.urlopen(request, timeout=15)
+                  except urllib.error.HTTPError as e:
+                      response = e
+                  with response:
+                      code = response.status
+                      payload = response.read(8 * 1024 * 1024 + 1)
+                  if len(payload) > 8 * 1024 * 1024:
+                      raise ValueError('response-too-large')
+                  if code != expected_http:
+                      print(f'{case_id}=FAIL expected_http={expected_http} actual_http={code}', flush=True)
+                      counts['FAIL'] += 1
+                      continue
+                  obj = json.loads(payload)
+                  if not isinstance(obj, dict) or obj.get('status') is not expected_status or 'data' not in obj:
+                      raise ValueError('envelope-mismatch')
+                  note = ''
+                  if mode:
+                      offers = obj['data']
+                      if not isinstance(offers, list):
+                          raise ValueError('offer-list-not-array')
+                      fields = {'id','status','buy_quantity','free_quantity','distance','nearest_branch'}
+                      if not all(isinstance(o, dict) and fields <= o.keys() and o['status']=='active' for o in offers):
+                          raise ValueError('offer-contract-mismatch')
+                      if mode == 'distance':
+                          vals = [o['distance'] for o in offers]
+                          if any(v is not None and (not isinstance(v,(int,float)) or isinstance(v,bool) or v<0 or not math.isfinite(v)) for v in vals):
+                              raise ValueError('invalid-distance')
+                          if [v if v is not None else math.inf for v in vals] != sorted(v if v is not None else math.inf for v in vals):
+                              raise ValueError('distance-not-sorted')
+                          if any((o['distance'] is None) != (o['nearest_branch'] is None) for o in offers):
+                              raise ValueError('nearest-branch-mismatch')
+                      note = ' data_assertions=checked' if offers else ' data_assertions=not_exercised_empty_list'
+                  print(f'{case_id}=PASS http={code}{note}', flush=True)
+                  counts['PASS'] += 1
+              except (ValueError, TypeError, KeyError):
+                  print(f'{case_id}=FAIL response_contract', flush=True)
+                  counts['FAIL'] += 1
+              except Exception as e:
+                  print(f'{case_id}=BLOCKED transport={type(e).__name__}', flush=True)
+                  counts['BLOCKED'] += 1
+          print(f'QA_SUMMARY pass={counts["PASS"]} fail={counts["FAIL"]} blocked={counts["BLOCKED"]}', flush=True)
+          raise SystemExit(1 if counts['FAIL'] or counts['BLOCKED'] else 0)
+          PY
