@@ -18,6 +18,20 @@ class StoreOffer extends Model
         'ends_at' => 'datetime',
     ];
 
+    protected $appends = ['status'];
+
+    public function getStatusAttribute(): string
+    {
+        $now = now();
+        if ($this->ends_at !== null && $this->ends_at->lt($now)) {
+            return 'expired';
+        }
+        if ($this->starts_at !== null && $this->starts_at->gt($now)) {
+            return 'scheduled';
+        }
+        return 'active';
+    }
+
     public function setImageAttribute($value)
     {
         if ($value !== null && !is_string($value)) {
