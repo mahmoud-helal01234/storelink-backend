@@ -46,13 +46,17 @@ class StoreEngagementService
     public function getFollowing()
     {
         $user = $this->requireClient();
-        return StoreFollower::with(['store' => function ($query) use ($user) {
-            $query->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating')
+        $following = StoreFollower::with(['store' => function ($query) use ($user) {
+            $query->with(['branches', 'interiorImages'])->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating')
                 ->withClientEngagement((int) $user->id);
         }])
             ->where('client_id', $user->id)
             ->orderByDesc('created_at')
             ->get();
+        (new StoresWorkingHoursService())->attachToStores(
+            new \Illuminate\Database\Eloquent\Collection($following->pluck('store')->filter()->all())
+        );
+        return $following;
     }
 
     public function upsertReview($storeId, array $data)
@@ -93,7 +97,7 @@ class StoreEngagementService
         return $this->getStoreReviews($user->id);
     }
 
-    public function getStoreStatistics()
+    public function getStoreStatistics(?int $days = null)
     {
         $user = $this->getLoggedInUser();
         if (!$user || $user->role !== 'store') {
@@ -101,7 +105,13 @@ class StoreEngagementService
         }
 
         $storeId = $user->id;
-        $events = StoreActivityEvent::where('store_id', $storeId)
+        $end = now();
+        $start = $days === null ? null : $end->copy()->startOfDay()->subDays($days - 1);
+        $eventQuery = StoreActivityEvent::where('store_id', $storeId);
+        if ($start !== null) {
+            $eventQuery->whereBetween('created_at', [$start, $end]);
+        }
+        $events = (clone $eventQuery)
             ->select('event', DB::raw('COUNT(*) as total'))
             ->groupBy('event')
             ->pluck('total', 'event');
@@ -110,10 +120,12 @@ class StoreEngagementService
         $offerIds = $storeOffers->modelKeys();
         $interactions = DB::table('store_offer_interactions')
             ->whereIn('store_offer_id', $offerIds)
+            ->when($start !== null, fn ($query) => $query->whereBetween('created_at', [$start, $end]))
             ->select('store_offer_id', 'event', DB::raw('COUNT(*) as total'))
             ->groupBy('store_offer_id', 'event')->get()->groupBy('store_offer_id');
         $recipients = DB::table('store_offer_notification_recipients')
             ->whereIn('store_offer_id', $offerIds)
+            ->when($start !== null, fn ($query) => $query->whereBetween('sent_at', [$start, $end]))
             ->select('store_offer_id', DB::raw('COUNT(*) as total'))
             ->groupBy('store_offer_id')->pluck('total', 'store_offer_id');
 
@@ -129,7 +141,7 @@ class StoreEngagementService
             ];
         });
 
-        return [
+        $result = [
             'store_view_count' => (int) ($events['view'] ?? 0),
             'contact_click_count' => (int) ($events['facebook_click'] ?? 0)
                 + (int) ($events['instagram_click'] ?? 0)
@@ -147,6 +159,28 @@ class StoreEngagementService
             'follower_count' => StoreFollower::where('store_id', $storeId)->count(),
             'offers' => $offers,
         ];
+
+        if ($start !== null) {
+            $dailyCounts = (clone $eventQuery)->where('event', 'view')
+                ->selectRaw('DATE(created_at) as day, COUNT(*) as total')
+                ->groupByRaw('DATE(created_at)')->pluck('total', 'day');
+            $dailyViews = [];
+            for ($date = $start->copy(); $date->lte($end); $date->addDay()) {
+                $key = $date->toDateString();
+                $dailyViews[] = ['date' => $key, 'view_count' => (int) ($dailyCounts[$key] ?? 0)];
+            }
+            $previousStart = $start->copy()->subDays($days);
+            $previousViews = StoreActivityEvent::where('store_id', $storeId)->where('event', 'view')
+                ->where('created_at', '>=', $previousStart)->where('created_at', '<', $start)->count();
+            $result['period'] = ['days' => $days, 'from' => $start->toDateString(), 'to' => $end->toDateString()];
+            $result['daily_views'] = $dailyViews;
+            $result['new_follower_count'] = StoreFollower::where('store_id', $storeId)
+                ->whereBetween('created_at', [$start, $end])->count();
+            $result['previous_store_view_count'] = $previousViews;
+            $result['store_view_growth_percentage'] = $previousViews > 0
+                ? round(($result['store_view_count'] - $previousViews) * 100 / $previousViews, 2) : null;
+        }
+        return $result;
     }
 
     private function getStore($storeId)
