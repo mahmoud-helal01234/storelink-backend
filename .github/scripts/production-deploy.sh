@@ -131,24 +131,13 @@ if ($argv[2] === 'inspect') {
     $ran = $m->getRepository()->getRan();
     $pending = array_diff(array_keys($m->getMigrationFiles($root.'/database/migrations')), $ran);
     echo 'PENDING='.count($pending).PHP_EOL;
-    $approved = ['2026_11_12_000001_add_category_to_store_offers', '2026_11_30_000001_add_quantities_to_store_offers'];
-    // Confirmed inherited ledger debt. Do not mark these applied or execute
-    // them implicitly: several schema objects already exist.
-    $deferred = [
-        '2024_11_18_015750_create_jobs_table',
-        '2024_11_18_021702_create_jobs_table',
-        '2025_05_02_094758_create_jobs_table',
-        '2026_10_09_000000_protect_admin_users_from_deletion',
-        '2026_10_09_000001_scope_promo_code_uniqueness_to_store',
-        '2026_10_18_000000_allow_facebook_login_without_email',
-        '2026_11_12_000002_create_store_category_table',
-    ];
+    // Earlier migrations were reconciled; only this release's additive change is approved.
+    $approved = ['2026_11_30_000002_add_sort_order_to_store_interior_images'];
     foreach ($pending as $name) {
-        if (!in_array($name, array_merge($approved, $deferred), true)) {
+        if (!in_array($name, $approved, true)) {
             echo 'UNEXPECTED_MIGRATION='.$name.PHP_EOL; exit(12);
         }
     }
-    echo 'DEFERRED='.count(array_intersect($pending, $deferred)).PHP_EOL;
     if (!Illuminate\Support\Facades\Schema::hasColumns('jobs', ['id','queue','payload','attempts','reserved_at','available_at','created_at'])
         || !Illuminate\Support\Facades\Schema::hasColumns('store_category', ['store_id','category_id'])
         || !Illuminate\Support\Facades\Schema::hasColumn('users', 'facebook_id')) { exit(18); }
@@ -175,7 +164,12 @@ if ($argv[2] === 'dump') {
     exit;
 }
 if ($argv[2] === 'schema') {
-    exit(Illuminate\Support\Facades\Schema::hasColumns('store_offers',['category_id','buy_quantity','free_quantity']) ? 0 : 17);
+    $m = $app->make('migrator');
+    $pending = array_diff(array_keys($m->getMigrationFiles($root.'/database/migrations')), $m->getRepository()->getRan());
+    echo 'PENDING='.count($pending).PHP_EOL;
+    exit(empty($pending)
+        && Illuminate\Support\Facades\Schema::hasColumns('store_offers',['category_id','buy_quantity','free_quantity'])
+        && Illuminate\Support\Facades\Schema::hasColumn('store_interior_images', 'sort_order') ? 0 : 17);
 }
 if ($argv[2] === 'cache') {
     echo config('cache.default') === 'file' || config('cache.default') === 'array' ? 'local' : 'shared';
@@ -240,8 +234,7 @@ phase=MIGRATION
 "$php" artisan route:clear >/dev/null
 "$php" artisan view:clear >/dev/null
 "$php" artisan migrate --force \
-  --path=database/migrations/2026_11_12_000001_add_category_to_store_offers.php \
-  --path=database/migrations/2026_11_30_000001_add_quantities_to_store_offers.php >/dev/null
+  --path=database/migrations/2026_11_30_000002_add_sort_order_to_store_interior_images.php >/dev/null
 "$php" "$helper" "$live" schema
 echo MIGRATION=complete
 phase=CACHE
