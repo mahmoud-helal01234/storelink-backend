@@ -74,7 +74,7 @@ jobs:
           echo PACKAGE=transferred
           rc=0
           ssh "${ssh_args[@]}" "bash -s -- $args" < .github/scripts/production-deploy.sh > "$tmp/result" 2>"$tmp/error" || rc=$?
-          grep -E '^(STAGE=ready|CONFIG=preserved|PENDING=[0-9]+|DEFERRED=[0-9]+|UNEXPECTED_MIGRATION=[a-zA-Z0-9_]+|DB_BACKUP=verified|DB_BACKUP_BYTES=[0-9]+|MAINTENANCE=enabled|FILES=swapped|MIGRATION=complete|CACHE=(cleared|shared_store_skipped|rebuilt)|CONFIG_CACHE=(ready|skipped)|VIEW_CACHE=(ready|skipped)|ROUTE_CACHE=(ready|skipped)|SMOKE=(passed|failed)|ROLLBACK=code_restored|DEPLOY=success|BLOCKER=[A-Z0-9_]+)$' "$tmp/result" || true
+          grep -E '^(STAGE=ready|CONFIG=preserved|PENDING=[0-9]+|DEFERRED=[0-9]+|UNEXPECTED_MIGRATION=[a-zA-Z0-9_]+|DB_BACKUP=verified|DB_BACKUP_BYTES=[0-9]+|MAINTENANCE=enabled|FILES=swapped|MIGRATION=complete|CACHE=(cleared|shared_store_skipped|rebuilt|uncached_retry)|CONFIG_CACHE=(ready|skipped)|VIEW_CACHE=(ready|skipped)|ROUTE_CACHE=(ready|skipped)|SMOKE=(passed|failed)|ROLLBACK=(code_restored|restore_failed)|HTTP_(category|store|client_offers)=[0-9]{3}|CONTRACT_(category|store|client_offers)=(passed|failed)|DEPLOY=success|BLOCKER=[A-Z0-9_]+)$' "$tmp/result" || true
           if [[ "$rc" != 0 ]] || ! grep -Fxq DEPLOY=success "$tmp/result"; then
             echo "::error::Deployment did not complete; sensitive remote output is withheld."
             exit 1

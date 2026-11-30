@@ -16,22 +16,47 @@ command -v flock >/dev/null
 exec 9>"$backups/deploy.lock"
 flock -n 9 || { echo BLOCKER=DEPLOY_LOCKED; exit 1; }
 [[ "$(stat -c %d "$live")" == "$(stat -c %d "$backups")" ]]
-mkdir -m 755 "$stage"
+mkdir -m 700 "$stage"
 swapped=0
+installing=0
 down=0
 success=0
 phase=STAGING
+# Preserve cPanel document-root inode, group, access rules, and live storage.
+# Move only runtime children; keep protected root items in place.
+protected_root() {
+  case "$1" in
+    .env|.htaccess|.user.ini|php.ini|storage|.well-known|images|stores|uploads) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+move_runtime() {
+  local from="$1" to="$2" item name
+  shopt -s dotglob nullglob
+  for item in "$from"/*; do
+    name="${item##*/}"
+    if protected_root "$name"; then continue; fi
+    [[ ! -e "$to/$name" && ! -L "$to/$name" ]] || return 1
+    mv -- "$item" "$to/" || return 1
+  done
+}
 cleanup() {
   rc=$?
   if (( success == 0 )); then
     echo "BLOCKER=$phase"
     if (( swapped == 1 )) && [[ -d "$old" ]]; then
       failed="$backups/backend-failed-$id"
-      if mv -- "$live" "$failed" && mv -- "$old" "$live"; then
+      if (( installing == 1 )); then
+        if mkdir -m 700 "$failed" && move_runtime "$live" "$failed" && move_runtime "$old" "$live"; then
+          echo ROLLBACK=code_restored
+        else
+          echo ROLLBACK=restore_failed
+        fi
+      elif move_runtime "$old" "$live"; then
         echo ROLLBACK=code_restored
+      else
+        echo ROLLBACK=restore_failed
       fi
-    elif [[ ! -d "$live" && -d "$old" ]]; then
-      mv -- "$old" "$live" && echo ROLLBACK=code_restored
     fi
     if (( down == 1 )) && [[ -f "$live/artisan" ]]; then
       (cd "$live" && "$php" artisan up) >/dev/null 2>&1 || true
@@ -196,11 +221,18 @@ while IFS= read -r -d '' asset; do
   mkdir -p -- "$stage/public/$(dirname -- "$rel")"
   cp -a -- "$asset" "$stage/public/$rel"
 done < <(find "$live/public" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.webp' -o -iname '*.avif' -o -iname '*.svg' -o -iname '*.pdf' -o -iname '*.mp4' \) -print0)
-# Keep original document-root permissions.
-chmod --reference="$live" "$stage"
-mv -- "$live" "$old"
-mv -- "$stage" "$live"
+# Keep original document root itself, not merely its mode. cPanel may
+# assign a web-server group that an SSH account cannot reproduce.
+mkdir -m 700 "$old"
+for item in .env .htaccess .user.ini php.ini storage .well-known images stores uploads; do
+  if [[ -e "$live/$item" || -L "$live/$item" ]]; then
+    cp -a -- "$live/$item" "$old/"
+  fi
+done
 swapped=1
+move_runtime "$live" "$old"
+installing=1
+move_runtime "$stage" "$live"
 echo FILES=swapped
 cd "$live"
 phase=MIGRATION
@@ -240,15 +272,38 @@ fi
 echo CACHE=rebuilt
 "$php" artisan up >/dev/null
 phase=SMOKE
-for endpoint in category store client/offers; do
-  body="$(curl -fsS --retry 3 --retry-delay 2 --max-time 20 "https://backend.shopround.net/api/$endpoint" -H 'Accept: application/json')"
-  printf '%s' "$body" | "$php" -r '$r=json_decode(stream_get_contents(STDIN),true); exit(is_array($r)&&($r["status"]??null)===true&&array_key_exists("data",$r)?0:1);'
-  if [[ "$endpoint" == client/offers ]]; then
-    printf '%s' "$body" | "$php" -r '$r=json_decode(stream_get_contents(STDIN),true); foreach($r["data"] as $o) { if (!array_key_exists("buy_quantity",$o)||!array_key_exists("free_quantity",$o)||($o["status"]??null)!=="active") exit(1); }'
-  fi
-done
+smoke() {
+  local endpoint key code file attempt
+  for endpoint in category store client/offers; do
+    key="${endpoint//\//_}"
+    file="$(mktemp "$backups/smoke-$id-XXXXXXXX")"
+    for attempt in 1 2 3; do
+      code="$(curl -sS --max-time 20 -o "$file" -w '%{http_code}' "https://backend.shopround.net/api/$endpoint?__deploy=$id-$attempt" -H 'Accept: application/json' -H 'Cache-Control: no-cache, no-store' 2>/dev/null)" || code=000
+      echo "HTTP_${key}=$code"
+      if [[ "$code" == 200 ]] && "$php" -r '$r=json_decode(file_get_contents($argv[1]),true); if(!is_array($r)||($r["status"]??null)!==true||!array_key_exists("data",$r)) exit(1); if($argv[2]==="client/offers"){if(!is_array($r["data"]))exit(1);foreach($r["data"] as $o){if(!is_array($o)||!array_key_exists("buy_quantity",$o)||!array_key_exists("free_quantity",$o)||($o["status"]??null)!=="active")exit(1);}}' "$file" "$endpoint"; then
+        echo "CONTRACT_${key}=passed"
+        break
+      fi
+      if [[ "$attempt" == 3 ]]; then
+        echo "CONTRACT_${key}=failed"
+        rm -f -- "$file"
+        return 1
+      fi
+      sleep 2
+    done
+    rm -f -- "$file"
+  done
+}
+if ! smoke; then
+  # If PHP workers retained a route/config cache, try uncached Laravel once.
+  "$php" artisan route:clear >/dev/null
+  "$php" artisan config:clear >/dev/null
+  echo CACHE=uncached_retry
+  smoke || { echo SMOKE=failed; exit 1; }
+fi
 echo SMOKE=passed
 printf '%s\n' "$target" > "$backups/deployed-sha"
 rm -f -- "$helper" "$archive"
 success=1
+rm -rf -- "$stage"
 echo DEPLOY=success
