@@ -35,16 +35,6 @@ class UpdateStoreProfileRequest extends FormRequest
         $required = (int) $this->getLoggedInUser()->is_profile_completed === 1 ? 'sometimes|required' : 'required';
 
         return [
-            'email' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')
-                    ->where(fn($query) => $query->where('role', 'store'))
-                    ->ignore($this->getLoggedInUser()->id),
-            ],
             'password'              => 'sometimes|string|min:6',
             'current_password'      => 'required_with:password|string',
             'lat'                   => $required . '|numeric|between:-90,90',
@@ -79,9 +69,6 @@ class UpdateStoreProfileRequest extends FormRequest
 
         return [
             'name.required' => __('validation.name.required'),
-            'email.required' => __('validation.email.required'),
-            'email.email' => __('validation.email.email'),
-            'email.unique' => __('validation.email.unique'),
             'phone.required' => __('validation.phone.required'),
             'lat.required' => __('validation.lat.required'),
             'long.required' => __('validation.long.required'),

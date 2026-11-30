@@ -7,7 +7,6 @@ use App\Http\Traits\ResponsesTrait;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Validation\Rule;
 
 class UpdateClientProfileRequest extends FormRequest
 {
@@ -36,16 +35,6 @@ class UpdateClientProfileRequest extends FormRequest
         return [
             'name'          => 'sometimes|nullable|string|max:100',
             'address'       => $required . '|string|max:255',
-            'email' => [
-                'sometimes',
-                'nullable',
-                'string',
-                'email',
-                'max:255',
-                Rule::unique('users', 'email')
-                    // ->where(fn($query) => $query->where('role', 'client'))
-                    ->ignore($this->getLoggedInUserClientId()),
-            ],
             'phone'         => $required . '|string|max:255',
             'password'      => 'sometimes|nullable|string|min:6',
             'current_password' => 'required_with:password|string',
@@ -61,9 +50,6 @@ class UpdateClientProfileRequest extends FormRequest
 
         return [
             'name.required' => __('validation.name.required'),
-            'email.required' => __('validation.email.required'),
-            'email.email' => __('validation.email.email'),
-            'email.unique' => __('validation.email.unique'),
             'phone.required' => __('validation.phone.required'),
             'lat.required' => __('validation.lat.required'),
             'long.required' => __('validation.long.required'),

@@ -639,6 +639,34 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseCount('store_offers', 0);
     }
 
+    public function test_profile_updates_ignore_email_and_keep_existing_login_identity(): void
+    {
+        DB::statement('ALTER TABLE users ADD COLUMN is_social INTEGER DEFAULT 0');
+        DB::statement('ALTER TABLE users ADD COLUMN email TEXT');
+        DB::statement('ALTER TABLE users ADD COLUMN updated_at TEXT');
+        DB::statement('ALTER TABLE stores ADD COLUMN updated_at TEXT');
+        DB::table('users')->where('id', 201)->update(['email' => 'client@example.test']);
+        DB::table('users')->where('id', 101)->update(['email' => 'store@example.test']);
+
+        $this->loginAs(201);
+        $this->postJson('/api/client/updateProfile', [
+            'name' => 'Updated client', 'email' => 'not-an-email',
+        ])->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseHas('clients', ['user_id' => 201, 'name' => 'Updated client']);
+        $this->assertDatabaseHas('users', ['id' => 201, 'email' => 'client@example.test']);
+        $this->postJson('/api/client/me')->assertOk()
+            ->assertJsonPath('data.email', 'client@example.test');
+
+        $this->loginAs(101);
+        $this->postJson('/api/store/updateProfile', [
+            'name_en' => 'Updated store', 'email' => 'not-an-email',
+        ])->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseHas('stores', ['user_id' => 101, 'name_en' => 'Updated store']);
+        $this->assertDatabaseHas('users', ['id' => 101, 'email' => 'store@example.test']);
+        $this->postJson('/api/store/me')->assertOk()
+            ->assertJsonPath('data.email', 'store@example.test');
+    }
+
     public function test_flutter_profile_read_after_update_returns_nested_models(): void
     {
         DB::statement('ALTER TABLE users ADD COLUMN is_social INTEGER DEFAULT 0');
