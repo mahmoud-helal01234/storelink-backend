@@ -95,6 +95,8 @@ class FlutterApiContractTest extends TestCase
             'App\\Http\\Controllers\\Users\\ClientsController',
             'App\\Http\\Controllers\\Rates\\DriversController',
             'App\\Http\\Controllers\\SettingsController',
+            // The file exists, but the complete legacy controller is commented out.
+            'App\\Http\\Controllers\\Wallets\\WalletHistoryController',
         ];
         $unexpected = [];
         foreach (app('router')->getRoutes() as $route) {
