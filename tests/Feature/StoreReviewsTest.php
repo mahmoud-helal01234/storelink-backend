@@ -171,7 +171,7 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(1, 'data');
         $this->loginAs(201);
         $detail = $this->getJson('/api/client/offers/'.$id)->assertOk();
-        $this->assertSame(['id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'category', 'store', 'participating_branches'], array_keys($detail->json('data')));
+        $this->assertSame(['id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'category', 'store', 'participating_branches', 'status'], array_keys($detail->json('data')));
         $this->assertSame(['id', 'name_en', 'name_ar', 'phone', 'whatsapp_number'], array_keys($detail->json('data.store')));
         $this->postJson('/api/client/offers/'.$id.'/click')->assertExactJson(['status' => true, 'data' => ['recorded' => true], 'message' => null]);
         DB::table('users')->where('id', 101)->update(['active' => 0]);
@@ -500,5 +500,72 @@ class StoreReviewsTest extends TestCase
         $this->loginAs(201);
         $this->postJson('/api/user/update-onesignal-device-id', [])
             ->assertOk()->assertJsonPath('status', false);
+    }
+
+    public function test_offer_filters_distance_and_status(): void
+    {
+        $data = $this->offerFixture();
+        DB::table('store_branches')->where('id', 1)->update(['lat' => 30, 'long' => 31]);
+        DB::table('store_branches')->insert(['id' => 3, 'store_id' => 101, 'lat' => 30.1, 'long' => 31]);
+        $this->loginAs(101);
+        $first = $this->postJson('/api/store/offers', $data)->assertOk()->assertJsonPath('data.status', 'active')->json('data.id');
+        $second = $this->postJson('/api/store/offers', array_replace($data, ['name_en' => 'Coffee', 'branches' => [3]]))->assertOk()->json('data.id');
+        $this->postJson('/api/store/offers', array_replace($data, [
+            'starts_at' => now()->addDays(2)->toDateTimeString(), 'ends_at' => now()->addDays(3)->toDateTimeString(),
+        ]))->assertOk()->assertJsonPath('data.status', 'scheduled');
+        $this->postJson('/api/store/offers', array_replace($data, [
+            'starts_at' => now()->subDays(3)->toDateTimeString(), 'ends_at' => now()->subDays(2)->toDateTimeString(),
+        ]))->assertOk()->assertJsonPath('data.status', 'expired');
+        $this->getJson('/api/store/offers')->assertOk()->assertJsonCount(4, 'data');
+        $this->getJson('/api/client/offers?store_id=102')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/client/offers?store_id=101&branch_id=3&search=Coffee&category_id=1')
+            ->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $second);
+        $result = $this->getJson('/api/client/offers?lat=30&long=31')->assertOk()->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $first)->assertJsonPath('data.0.nearest_branch.id', 1)
+            ->assertJsonPath('data.0.status', 'active')->json('data');
+        $this->assertEquals(0, $result[0]['distance']);
+        $this->assertGreaterThan(11, $result[1]['distance']);
+        $this->getJson('/api/client/offers?lat=30')->assertStatus(422);
+        $this->getJson('/api/client/offers?lat=91&long=31')->assertStatus(422);
+        $this->loginAs(201);
+        $this->getJson('/api/client/offers/'.$first)->assertOk()->assertJsonPath('data.status', 'active');
+    }
+
+    public function test_following_includes_store_details_and_working_hours(): void
+    {
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        DB::table('store_branches')->insert(['id' => 1, 'store_id' => 101]);
+        DB::table('store_interior_images')->insert(['id' => 1, 'store_id' => 101, 'image_path' => 'test.jpg']);
+        DB::table('week_days')->insert(['id' => 1, 'name_en' => 'Sunday', 'name_ar' => 'Sunday']);
+        $this->loginAs(201);
+        $this->getJson('/api/client/following')->assertOk()
+            ->assertJsonPath('data.0.store.branches.0.id', 1)
+            ->assertJsonPath('data.0.store.interior_images.0.id', 1)
+            ->assertJsonPath('data.0.store.working_hours.0.id', 1)
+            ->assertJsonPath('data.0.store.is_following', true);
+    }
+
+    public function test_statistics_period_scopes_events_and_zero_fills_daily_views(): void
+    {
+        $this->loginAs(101);
+        $recent = now()->subDay()->toDateTimeString();
+        $old = now()->subDays(8)->toDateTimeString();
+        DB::table('store_activity_events')->insert([
+            ['store_id' => 101, 'event' => 'view', 'created_at' => $recent],
+            ['store_id' => 101, 'event' => 'view', 'created_at' => $old],
+            ['store_id' => 102, 'event' => 'view', 'created_at' => $recent],
+        ]);
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201, 'created_at' => $recent]);
+        $this->getJson('/api/store/statistics?days=7')->assertOk()
+            ->assertJsonPath('data.store_view_count', 1)
+            ->assertJsonPath('data.new_follower_count', 1)
+            ->assertJsonPath('data.previous_store_view_count', 1)
+            ->assertJsonPath('data.period.days', 7)
+            ->assertJsonCount(7, 'data.daily_views')
+            ->assertJsonPath('data.daily_views.5.view_count', 1)
+            ->assertJsonPath('data.daily_views.0.view_count', 0);
+        $this->getJson('/api/store/statistics?days=30')->assertOk()->assertJsonPath('data.store_view_count', 2);
+        $this->getJson('/api/store/statistics?days=90')->assertOk()->assertJsonCount(90, 'data.daily_views');
+        $this->getJson('/api/store/statistics?days=8')->assertStatus(422);
     }
 }
