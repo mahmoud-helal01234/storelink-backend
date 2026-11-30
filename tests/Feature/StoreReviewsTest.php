@@ -471,4 +471,34 @@ class StoreReviewsTest extends TestCase
         $this->postJson('/api/client/updateLocation', ['lat' => 30, 'long' => 31])->assertForbidden();
         $this->assertEquals($before, DB::table('clients')->orderBy('user_id')->get());
     }
+
+    public function test_legacy_flutter_location_route_preserves_client_scope_and_validation(): void
+    {
+        $payload = ['lat' => 30, 'long' => 31, 'user_id' => 202];
+        $other = DB::table('clients')->where('user_id', 202)->first();
+        $this->postJson('/api/store/updateLocation', $payload)->assertUnauthorized();
+        $this->loginAs(101);
+        $this->postJson('/api/store/updateLocation', $payload)->assertForbidden();
+        $this->loginAs(201);
+        $this->postJson('/api/store/updateLocation', ['lat' => 91, 'long' => 31])
+            ->assertOk()->assertJsonPath('status', false);
+        $this->postJson('/api/store/updateLocation', $payload)
+            ->assertOk()->assertJsonPath('status', true)->assertJsonPath('data', null);
+        $this->assertDatabaseHas('clients', ['user_id' => 201, 'lat' => 30, 'long' => 31]);
+        $this->assertEquals($other, DB::table('clients')->where('user_id', 202)->first());
+    }
+
+    public function test_flutter_onesignal_alias_has_same_middleware_and_action_as_original(): void
+    {
+        $routes = app('router')->getRoutes();
+        $original = $routes->match(\Illuminate\Http\Request::create('/api/oneSignalDeviceId', 'POST'));
+        $alias = $routes->match(\Illuminate\Http\Request::create('/api/user/update-onesignal-device-id', 'POST'));
+        $this->assertSame($original->getActionName(), $alias->getActionName());
+        $this->assertSame($original->gatherMiddleware(), $alias->gatherMiddleware());
+        $this->postJson('/api/user/update-onesignal-device-id', ['one_signal_device_id' => 'test-device'])
+            ->assertUnauthorized();
+        $this->loginAs(201);
+        $this->postJson('/api/user/update-onesignal-device-id', [])
+            ->assertOk()->assertJsonPath('status', false);
+    }
 }
