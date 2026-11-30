@@ -51,13 +51,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SSH_HOST: @@{{ secrets.SSH_HOST }}
-      SSH_PORT: @@{{ secrets.SSH_PORT }}
-      SSH_USERNAME: @@{{ secrets.SSH_USERNAME }}
-      SSH_PRIVATE_KEY: @@{{ secrets.SSH_PRIVATE_KEY }}
-      SSH_KNOWN_HOSTS: @@{{ secrets.SSH_KNOWN_HOSTS }}
-      DEPLOY_PATH: @@{{ secrets.DEPLOY_PATH }}
-      PHP_BIN: @@{{ secrets.PHP_BIN }}
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      PHP_BIN: ${{ secrets.PHP_BIN }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -70,7 +70,7 @@ jobs:
           tmp="$(mktemp -d)"
           trap 'rm -rf -- "$tmp"' EXIT
           for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH PHP_BIN; do
-            [[ -n "@@{!name:-}" ]] || exit 1
+            [[ -n "${!name:-}" ]] || exit 1
           done
           [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$SSH_USERNAME" =~ ^[a-zA-Z0-9_-]+$ ]]
           printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
