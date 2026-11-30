@@ -219,8 +219,18 @@ if [[ "$("$php" "$helper" "$live" cache)" == local ]]; then
 else
   echo CACHE=shared_store_skipped
 fi
-"$php" artisan config:cache >/dev/null
-"$php" artisan view:cache >/dev/null
+if "$php" artisan config:cache >/dev/null 2>&1; then
+  echo CONFIG_CACHE=ready
+else
+  "$php" artisan config:clear >/dev/null
+  echo CONFIG_CACHE=skipped
+fi
+if "$php" artisan view:cache >/dev/null 2>&1; then
+  echo VIEW_CACHE=ready
+else
+  "$php" artisan view:clear >/dev/null
+  echo VIEW_CACHE=skipped
+fi
 if "$php" artisan route:cache >/dev/null 2>&1; then
   echo ROUTE_CACHE=ready
 else
