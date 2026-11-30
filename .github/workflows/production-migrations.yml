@@ -1,0 +1,89 @@
+name: Close pending production migrations
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/production-migrations.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shopround-production
+  cancel-in-progress: false
+jobs:
+  mysql-test:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: test-password
+          MYSQL_DATABASE: shopround_migration_test
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping -h localhost" --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: shopround_migration_test
+      DB_USERNAME: root
+      DB_PASSWORD: test-password
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, dom, curl, gd, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: echo "APP_KEY=base64:$(openssl rand -base64 32)" >> "$GITHUB_ENV"
+      - run: php tests/migration-reconciliation.php fixture
+      - name: Apply real Laravel migrations to the test schema
+        run: php artisan migrate --force --path=database/migrations/2024_11_18_015750_create_jobs_table.php --path=database/migrations/2024_11_18_021702_create_jobs_table.php --path=database/migrations/2025_05_02_094758_create_jobs_table.php --path=database/migrations/2026_10_09_000000_protect_admin_users_from_deletion.php --path=database/migrations/2026_10_09_000001_scope_promo_code_uniqueness_to_store.php --path=database/migrations/2026_10_18_000000_allow_facebook_login_without_email.php --path=database/migrations/2026_11_12_000002_create_store_category_table.php
+      - run: php tests/migration-reconciliation.php verify
+  deploy:
+    needs: mysql-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SSH_HOST: @@{{ secrets.SSH_HOST }}
+      SSH_PORT: @@{{ secrets.SSH_PORT }}
+      SSH_USERNAME: @@{{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: @@{{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: @@{{ secrets.SSH_KNOWN_HOSTS }}
+      DEPLOY_PATH: @@{{ secrets.DEPLOY_PATH }}
+      PHP_BIN: @@{{ secrets.PHP_BIN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Deploy migration files and run full migrate
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH PHP_BIN; do
+            [[ -n "@@{!name:-}" ]] || exit 1
+          done
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$SSH_USERNAME" =~ ^[a-zA-Z0-9_-]+$ ]]
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh-keygen -F "[$SSH_HOST]:$SSH_PORT" -f "$tmp/known_hosts" >/dev/null
+          ssh_args=(-F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 "$SSH_HOST")
+          id="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          [[ "$id" =~ ^[0-9]+-[0-9]+$ ]]
+          tar -czf "$tmp/patch.tar.gz" database/migrations/2024_11_18_015750_create_jobs_table.php database/migrations/2024_11_18_021702_create_jobs_table.php database/migrations/2025_05_02_094758_create_jobs_table.php database/migrations/2026_10_09_000000_protect_admin_users_from_deletion.php database/migrations/2026_10_09_000001_scope_promo_code_uniqueness_to_store.php database/migrations/2026_10_18_000000_allow_facebook_login_without_email.php database/migrations/2026_11_12_000002_create_store_category_table.php
+          printf -v args '%q ' "$DEPLOY_PATH" "$PHP_BIN" "$id" "$GITHUB_SHA"
+          ssh "${ssh_args[@]}" "umask 077; cat > \"\$HOME/shopround_backups/migrations-$id.tar.gz\"" < "$tmp/patch.tar.gz"
+          rc=0
+          ssh "${ssh_args[@]}" "bash -s -- $args" < .github/scripts/production-migrations.sh > "$tmp/out" 2>"$tmp/err" || rc=$?
+          grep -E '^(PENDING=[0-9]+|UNEXPECTED_MIGRATION=[a-zA-Z0-9_]+|DB_BACKUP=verified|DB_BACKUP_BYTES=[0-9]+|FILES=updated|MIGRATION_ERROR=[a-zA-Z0-9_\[\]]+|MIGRATION=complete|SCHEMA=verified|CACHE=rebuilt|HTTP_(category|store|client_offers)=200|MIGRATION_DEPLOY=success|BLOCKER=[A-Z_]+)$' "$tmp/out" || true
+          [[ "$rc" == 0 ]] && grep -Fxq MIGRATION_DEPLOY=success "$tmp/out"
