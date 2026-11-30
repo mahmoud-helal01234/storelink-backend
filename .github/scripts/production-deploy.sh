@@ -40,7 +40,7 @@ cleanup() {
   exit "$rc"
 }
 trap cleanup EXIT
-tar -xzf "$archive" -C "$stage"
+tar -xpzf "$archive" -C "$stage"
 # Keep server-local configuration, credentials and web-server settings unchanged.
 cp -a "$live/.env" "$stage/.env"
 cp -a "$live/config/." "$stage/config/"
@@ -106,15 +106,31 @@ if ($argv[2] === 'inspect') {
     $ran = $m->getRepository()->getRan();
     $pending = array_diff(array_keys($m->getMigrationFiles($root.'/database/migrations')), $ran);
     echo 'PENDING='.count($pending).PHP_EOL;
+    $approved = ['2026_11_12_000001_add_category_to_store_offers', '2026_11_30_000001_add_quantities_to_store_offers'];
+    // Confirmed inherited ledger debt. Do not mark these applied or execute
+    // them implicitly: several schema objects already exist.
+    $deferred = [
+        '2024_11_18_015750_create_jobs_table',
+        '2024_11_18_021702_create_jobs_table',
+        '2025_05_02_094758_create_jobs_table',
+        '2026_10_09_000000_protect_admin_users_from_deletion',
+        '2026_10_09_000001_scope_promo_code_uniqueness_to_store',
+        '2026_10_18_000000_allow_facebook_login_without_email',
+        '2026_11_12_000002_create_store_category_table',
+    ];
     foreach ($pending as $name) {
-        if ($name !== '2026_11_30_000001_add_quantities_to_store_offers') {
+        if (!in_array($name, array_merge($approved, $deferred), true)) {
             echo 'UNEXPECTED_MIGRATION='.$name.PHP_EOL; exit(12);
         }
     }
+    echo 'DEFERRED='.count(array_intersect($pending, $deferred)).PHP_EOL;
+    if (!Illuminate\Support\Facades\Schema::hasColumns('jobs', ['id','queue','payload','attempts','reserved_at','available_at','created_at'])
+        || !Illuminate\Support\Facades\Schema::hasColumns('store_category', ['store_id','category_id'])
+        || !Illuminate\Support\Facades\Schema::hasColumn('users', 'facebook_id')) { exit(18); }
     foreach (['store_offers','store_offer_branches','store_follows','store_reviews','store_activity_events','store_offer_interactions','store_offer_notification_recipients','store_branches','store_category','store_interior_images','notifications'] as $table) {
         if (!Illuminate\Support\Facades\Schema::hasTable($table)) { exit(13); }
     }
-    if (!Illuminate\Support\Facades\Schema::hasColumns('store_offers', ['category_id','name_ar','name_en','details_ar','details_en'])) { exit(14); }
+    if (!Illuminate\Support\Facades\Schema::hasColumns('store_offers', ['name_ar','name_en','details_ar','details_en','store_id'])) { exit(14); }
     exit;
 }
 if ($argv[2] === 'dump') {
@@ -134,7 +150,7 @@ if ($argv[2] === 'dump') {
     exit;
 }
 if ($argv[2] === 'schema') {
-    exit(Illuminate\Support\Facades\Schema::hasColumns('store_offers',['buy_quantity','free_quantity']) ? 0 : 17);
+    exit(Illuminate\Support\Facades\Schema::hasColumns('store_offers',['category_id','buy_quantity','free_quantity']) ? 0 : 17);
 }
 if ($argv[2] === 'cache') {
     echo config('cache.default') === 'file' || config('cache.default') === 'array' ? 'local' : 'shared';
@@ -174,6 +190,12 @@ for dir in images stores uploads .well-known; do
     fi
   done
 done
+# Preserve any additional media outside the conventional upload directories.
+while IFS= read -r -d '' asset; do
+  rel="${asset#"$live/public/"}"
+  mkdir -p -- "$stage/public/$(dirname -- "$rel")"
+  cp -a -- "$asset" "$stage/public/$rel"
+done < <(find "$live/public" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.webp' -o -iname '*.avif' -o -iname '*.svg' -o -iname '*.pdf' -o -iname '*.mp4' \) -print0)
 # Keep original document-root permissions.
 chmod --reference="$live" "$stage"
 mv -- "$live" "$old"
@@ -185,7 +207,9 @@ phase=MIGRATION
 "$php" artisan config:clear >/dev/null
 "$php" artisan route:clear >/dev/null
 "$php" artisan view:clear >/dev/null
-"$php" artisan migrate --force >/dev/null
+"$php" artisan migrate --force \
+  --path=database/migrations/2026_11_12_000001_add_category_to_store_offers.php \
+  --path=database/migrations/2026_11_30_000001_add_quantities_to_store_offers.php >/dev/null
 "$php" "$helper" "$live" schema
 echo MIGRATION=complete
 phase=CACHE
