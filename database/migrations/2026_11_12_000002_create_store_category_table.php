@@ -13,12 +13,21 @@ return new class extends Migration
             if (!Schema::hasColumns('store_category', ['store_id', 'category_id'])) {
                 throw new RuntimeException('Existing store_category table is incompatible.');
             }
-            // Validate the existing pivot's composite primary key, not just its name.
+            // The existing deployment may have a surrogate primary key.
+            // Either primary or unique composite key enforces the pivot invariant.
             if (DB::getDriverName() === 'mysql') {
-                $primary = collect(DB::select("SHOW INDEX FROM store_category WHERE Key_name = 'PRIMARY'"))
-                    ->sortBy('Seq_in_index')->pluck('Column_name')->values()->all();
-                if ($primary !== ['store_id', 'category_id']) {
-                    throw new RuntimeException('Existing store_category primary key is incompatible.');
+                $indexes = collect(DB::select('SHOW INDEX FROM store_category'))->groupBy('Key_name');
+                $unique = $indexes->contains(function ($index) {
+                    $columns = $index->pluck('Column_name')->sort()->values()->all();
+                    return $columns === ['category_id', 'store_id']
+                        && !$index->contains(fn ($part) => (int) $part->Non_unique !== 0);
+                });
+                if (!$unique) {
+                    if (DB::table('store_category')->select('store_id', 'category_id')
+                        ->groupBy('store_id', 'category_id')->havingRaw('COUNT(*) > 1')->exists()) {
+                        throw new RuntimeException('Duplicate category assignments must be reconciled before adding a unique key.');
+                    }
+                    Schema::table('store_category', fn (Blueprint $table) => $table->unique(['store_id', 'category_id'], 'store_category_store_id_category_id_unique'));
                 }
             }
             return;

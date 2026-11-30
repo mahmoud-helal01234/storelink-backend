@@ -1,4 +1,4 @@
-name: Close pending production migrations
+name: Close pending production migrations (pivot compatibility)
 on:
   push:
     branches: [main]

@@ -17,7 +17,7 @@ if ($argv[1] === 'fixture') {
     DB::statement("CREATE TABLE stores (user_id BIGINT UNSIGNED PRIMARY KEY)");
     DB::statement("CREATE TABLE categories (id BIGINT UNSIGNED PRIMARY KEY)");
     DB::statement("CREATE TABLE promo_codes (id BIGINT UNSIGNED PRIMARY KEY, code VARCHAR(20) NOT NULL UNIQUE)");
-    DB::statement("CREATE TABLE store_category (store_id BIGINT UNSIGNED, category_id BIGINT UNSIGNED, PRIMARY KEY (store_id, category_id))");
+    DB::statement("CREATE TABLE store_category (id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY, store_id BIGINT UNSIGNED NOT NULL, category_id BIGINT UNSIGNED NOT NULL)");
     (require $paths[0])->up();
     DB::table('jobs')->insert(['queue'=>'default','payload'=>'{}','attempts'=>0,'available_at'=>1,'created_at'=>1]);
     DB::table('users')->insert([['id'=>1,'role'=>'admin','email'=>'admin@example.test'],['id'=>2,'role'=>'client','email'=>'client@example.test']]);
@@ -31,6 +31,9 @@ foreach ($paths as $path) {
 }
 check(DB::table('jobs')->count() === 1, 'Job was lost');
 check(DB::table('store_category')->count() === 1, 'Category link was lost');
+check(DB::table('store_category')->value('id') === 1, 'Existing pivot primary key was lost');
+try { DB::table('store_category')->insert(['store_id'=>1,'category_id'=>1]); throw new RuntimeException('Duplicate category assignment accepted'); }
+catch (Illuminate\Database\QueryException $e) { check(($e->errorInfo[1]??0) === 1062,'Wrong pivot error'); }
 check(DB::table('promo_codes')->where('code','KEEP')->count() === 1, 'Promo was lost');
 check(Schema::hasColumn('promo_codes','store_id'), 'Store reference missing');
 DB::table('promo_codes')->insert([['id'=>2,'code'=>'X','store_id'=>1],['id'=>3,'code'=>'X','store_id'=>2]]);
