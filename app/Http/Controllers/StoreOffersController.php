@@ -21,7 +21,19 @@ class StoreOffersController extends Controller
 
     public function listActive(Request $request)
     {
-        return $this->apiResponse($this->storeOffersService->listActive($request->query('category_id')));
+        $validator = \Illuminate\Support\Facades\Validator::make($request->query(), [
+            'category_id' => 'sometimes|required|integer|min:1',
+            'store_id' => 'sometimes|required|integer|min:1',
+            'branch_id' => 'sometimes|required|integer|min:1',
+            'search' => 'sometimes|nullable|string|max:150',
+            'lat' => 'required_with:long|numeric|between:-90,90',
+            'long' => 'required_with:lat|numeric|between:-180,180',
+        ]);
+        if ($validator->fails()) {
+            return $this->apiResponse(null, false, $validator->errors()->first(), 422);
+        }
+        $filters = $validator->validated();
+        return $this->apiResponse($this->storeOffersService->listActive($filters['category_id'] ?? null, $filters));
     }
 
     public function listMine()
