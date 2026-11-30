@@ -1,0 +1,85 @@
+name: Hosting connectivity (read-only)
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: shopround-hosting-connectivity
+  cancel-in-progress: false
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pinned SSH connection and inspect deployment
+        shell: bash
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          PHP_BIN: ${{ secrets.PHP_BIN }}
+          COMPOSER_PATH: ${{ secrets.COMPOSER_PATH }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH PHP_BIN COMPOSER_PATH; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Missing required configuration: $name"
+              exit 1
+            fi
+          done
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]]
+          [[ "$SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ ]]
+          [[ "$SSH_USERNAME" =~ ^[a-zA-Z0-9_-]+$ ]]
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          if ! ssh-keygen -F "[$SSH_HOST]:$SSH_PORT" -f "$tmp/known_hosts" >/dev/null; then
+            echo "::error::Pinned host key is missing for the configured host and port"
+            exit 1
+          fi
+          printf -v remote_args '%q ' "$DEPLOY_PATH" "$PHP_BIN" "$COMPOSER_PATH" "$EXPECTED_SHA"
+          if ! ssh -F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 \
+            "$SSH_HOST" "bash -s -- $remote_args" >"$tmp/result" 2>"$tmp/error" <<'REMOTE'
+          set -euo pipefail
+          export GIT_OPTIONAL_LOCKS=0
+          cd -- "$1"
+          test -f artisan && test -f composer.json && test -f public/index.php
+          test -r .env && test -d storage && test -d public/images
+          test -x "$2" && test -r "$3"
+          "$2" -r 'exit(PHP_MAJOR_VERSION === 8 && PHP_MINOR_VERSION === 2 ? 0 : 1);'
+          "$2" "$3" --no-plugins --no-scripts --version >/dev/null 2>&1
+          printf 'CHECK=runtime_and_paths_ok\n'
+          if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+            head="$(git rev-parse HEAD)"
+            if [[ "$head" == "$4" ]]; then
+              printf 'GIT_HEAD_MATCH=yes\n'
+            else
+              printf 'GIT_HEAD_MATCH=no\n'
+            fi
+            tracked="$(git -c core.fileMode=false status --porcelain --untracked-files=no | wc -l)"
+            untracked="$(git ls-files --others --exclude-standard | wc -l)"
+            printf 'TRACKED_CHANGES=%s\nUNTRACKED_FILES=%s\n' "$((tracked))" "$((untracked))"
+          else
+            printf 'GIT_HEAD_MATCH=not_a_repository\n'
+          fi
+          REMOTE
+          then
+            echo "::error::SSH connection or remote inspection failed. Raw remote output is suppressed because this repository is public."
+            exit 1
+          fi
+          if ! grep -Fxq 'CHECK=runtime_and_paths_ok' "$tmp/result"; then
+            echo "::error::Remote inspection did not return the expected completion marker"
+            exit 1
+          fi
+          grep -E '^(CHECK=runtime_and_paths_ok|GIT_HEAD_MATCH=(yes|no|not_a_repository)|TRACKED_CHANGES=[0-9]+|UNTRACKED_FILES=[0-9]+)$' "$tmp/result"
+          echo "Read-only inspection completed. No deployment or database changes performed."
