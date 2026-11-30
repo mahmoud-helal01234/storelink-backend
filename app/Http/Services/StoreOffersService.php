@@ -18,17 +18,60 @@ class StoreOffersService
 {
     use FileUploadTrait, LoggedInUserTrait, NotificationTrait, ResponsesTrait;
 
-    public function listActive($categoryId = null)
+    public function listActive($categoryId = null, array $filters = [])
     {
-        return StoreOffer::with(['store:user_id,name_en,name_ar', 'category'])
+        $offers = StoreOffer::with(['store:user_id,name_en,name_ar', 'category', 'branches'])
             ->whereHas('store.user', fn ($query) => $query->where('active', 1))
             ->where('starts_at', '<=', now())
             ->where('ends_at', '>=', now())
-            ->when($categoryId !== null, function ($query) use ($categoryId) {
-                $query->where('category_id', $categoryId);
+            ->when($categoryId !== null, fn ($query) => $query->where('category_id', $categoryId))
+            ->when(isset($filters['store_id']), fn ($query) => $query->where('store_id', $filters['store_id']))
+            ->when(isset($filters['branch_id']), fn ($query) => $query->whereHas('branches', fn ($branches) =>
+                $branches->where('store_branches.id', $filters['branch_id'])))
+            ->when(isset($filters['search']) && trim($filters['search']) !== '', function ($query) use ($filters) {
+                $term = '%' . trim($filters['search']) . '%';
+                $query->where(function ($matches) use ($term) {
+                    $matches->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term)
+                        ->orWhere('details_ar', 'like', $term)->orWhere('details_en', 'like', $term)
+                        ->orWhereHas('store', fn ($store) => $store->where('name_ar', 'like', $term)->orWhere('name_en', 'like', $term));
+                });
             })
-            ->orderBy('ends_at')
+            ->orderBy('ends_at')->orderBy('id')
             ->get(['id', 'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value']);
+
+        $hasLocation = isset($filters['lat'], $filters['long']);
+        foreach ($offers as $offer) {
+            $nearest = null;
+            $distance = null;
+            if ($hasLocation) {
+                foreach ($offer->branches as $branch) {
+                    if (isset($filters['branch_id']) && (int) $branch->id !== (int) $filters['branch_id']) {
+                        continue;
+                    }
+                    if (!is_numeric($branch->lat) || !is_numeric($branch->long)
+                        || abs((float) $branch->lat) > 90 || abs((float) $branch->long) > 180) {
+                        continue;
+                    }
+                    $km = $this->distanceKm((float) $filters['lat'], (float) $filters['long'], (float) $branch->lat, (float) $branch->long);
+                    if ($distance === null || $km < $distance || ($km === $distance && $branch->id < $nearest->id)) {
+                        $distance = $km;
+                        $nearest = $branch;
+                    }
+                }
+            }
+            $offer->setAttribute('distance', $distance === null ? null : round($distance, 3));
+            $offer->setAttribute('nearest_branch', $nearest);
+        }
+        return $hasLocation
+            ? $offers->sortBy(fn ($offer) => $offer->distance ?? INF)->values()
+            : $offers;
+    }
+
+    private function distanceKm(float $lat, float $long, float $branchLat, float $branchLong): float
+    {
+        $a = sin(deg2rad($branchLat - $lat) / 2) ** 2
+            + cos(deg2rad($lat)) * cos(deg2rad($branchLat)) * sin(deg2rad($branchLong - $long) / 2) ** 2;
+        return 6371 * 2 * asin(sqrt(max(0, min(1, $a))));
     }
 
     public function listMine()
