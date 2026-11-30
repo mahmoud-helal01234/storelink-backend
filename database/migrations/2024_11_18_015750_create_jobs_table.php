@@ -13,6 +13,12 @@ return new class extends Migration
      */
     public function up()
     {
+        if (Schema::hasTable('jobs')) {
+            if (!Schema::hasColumns('jobs', ['id', 'queue', 'payload', 'attempts', 'reserved_at', 'available_at', 'created_at'])) {
+                throw new RuntimeException('Existing jobs table is incompatible.');
+            }
+            return;
+        }
         Schema::create('jobs', function (Blueprint $table) {
             $table->bigIncrements('id');
             $table->string('queue')->index();
@@ -31,6 +37,6 @@ return new class extends Migration
      */
     public function down()
     {
-        Schema::dropIfExists('jobs');
+        throw new RuntimeException('The shared legacy jobs table must not be dropped by rollback.');
     }
 };
