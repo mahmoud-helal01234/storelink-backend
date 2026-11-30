@@ -13,6 +13,11 @@ class StoreOffer extends Model
         'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'buy_quantity', 'free_quantity'
     ];
 
+    protected $attributes = [
+        'buy_quantity' => null,
+        'free_quantity' => null,
+    ];
+
     protected $casts = [
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
