@@ -197,16 +197,25 @@ class AuthController extends Controller
         return $this->apiResponse(status: true,message: __('success.account_deleted'));
     }
 
-    public function logout()
+    public function logout(Request $request)
     {
         $user = $this->getLoggedInUser();
-        $deviceToken = DeviceToken::where('user_id', $user->id)->first();
-
-        if ($deviceToken) {
-            // Delete the device token
-            $deviceToken->delete();
+        $data = $request->validate(['one_signal_device_id' => 'sometimes|required|string|max:255']);
+        $deviceId = $data['one_signal_device_id'] ?? null;
+        // Current clients identify the device; legacy clients use the single
+        // stored subscription. Never clear a different device for a modern caller.
+        $subscription = User::whereKey($user->id);
+        if ($deviceId !== null) {
+            $subscription->where('one_signal_device_id', $deviceId);
         }
-        
+        $subscription->update(['one_signal_device_id' => null]);
+        $tokens = DeviceToken::where('user_id', $user->id);
+        if ($deviceId !== null) {
+            $tokens->where('device_token', $deviceId)->delete();
+        } else {
+            $tokens->first()?->delete();
+        }
+
         Auth::guard('authenticate')->logout();
         return response()->json([
             'status' => 'success',

@@ -15,5 +15,17 @@ class TrimStrings extends Middleware
         'current_password',
         'password',
         'password_confirmation',
+        'old_password',
+        'new_password',
+        'token',
+        'id_token',
+        'access_token',
+        'identity_token',
+        'refresh_token',
+        'reset_token',
+        'authorization_code',
+        'one_signal_device_id',
+        'device_token',
+        'otp',
     ];
 }

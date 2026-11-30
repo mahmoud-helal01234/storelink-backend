@@ -33,6 +33,7 @@ class StoreReviewsTest extends TestCase
         $db->statement('CREATE TABLE store_follows (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE store_branches (id INTEGER PRIMARY KEY, store_id INTEGER, lat REAL, long REAL, name_ar TEXT, name_en TEXT, address_ar TEXT, address_en TEXT, phone TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE store_interior_images (id INTEGER PRIMARY KEY, store_id INTEGER, image_path TEXT, created_at TEXT, updated_at TEXT)');
+        (require database_path('migrations/2026_11_30_000002_add_sort_order_to_store_interior_images.php'))->up();
         $db->statement('CREATE TABLE categories (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)');
         $db->statement('CREATE TABLE store_category (store_id INTEGER, category_id INTEGER)');
         $db->statement('CREATE TABLE store_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, category_id INTEGER, name_ar TEXT, name_en TEXT, image TEXT, details_ar TEXT, details_en TEXT, starts_at TEXT, ends_at TEXT, offer_type TEXT, display_value NUMERIC, created_at TEXT, updated_at TEXT)');
@@ -285,6 +286,65 @@ class StoreReviewsTest extends TestCase
             }
             @unlink(public_path($oldPath));
         }
+    }
+
+    public function test_gallery_preserves_owned_images_order_and_rejects_stale_or_foreign_edits(): void
+    {
+        $dir = public_path('images/stores/interior');
+        \Illuminate\Support\Facades\File::ensureDirectoryExists($dir);
+        $oldPath = 'images/stores/interior/test-'.\Illuminate\Support\Str::uuid().'.png';
+        file_put_contents(public_path($oldPath), 'original');
+        for ($id = 1; $id <= 6; $id++) {
+            DB::table('store_interior_images')->insert([
+                'id' => $id, 'store_id' => 101,
+                'image_path' => $id === 6 ? $oldPath : 'retained-'.$id.'.png',
+            ]);
+        }
+        DB::table('store_interior_images')->insert(['id' => 50, 'store_id' => 102, 'image_path' => 'other.png']);
+        $payload = ['base_image_ids' => '[1,2,3,4,5,6]', 'manifest' => '[{"id":1},{"id":2},{"id":3},{"id":4},{"id":50}]'];
+        try {
+            $this->postJson('/api/store/gallery', $payload)->assertUnauthorized();
+            $this->loginAs(201);
+            $this->postJson('/api/store/gallery', $payload)->assertForbidden();
+            $this->loginAs(101);
+            $this->postJson('/api/store/gallery', $payload)->assertStatus(422);
+            $this->assertDatabaseCount('store_interior_images', 7);
+            $response = $this->post('/api/store/gallery', [
+                'base_image_ids' => '[1,2,3,4,5,6]',
+                'manifest' => '[{"id":3},{"id":1},{"upload_index":0},{"id":2},{"id":4},{"id":5}]',
+                'new_images' => [\Illuminate\Http\UploadedFile::fake()->image('new.png')],
+            ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('status', true);
+            $new = $response->json('data.2');
+            $this->assertSame([3, 1, $new['id'], 2, 4, 5], array_column($response->json('data'), 'id'));
+            $this->assertDatabaseHas('store_interior_images', ['id' => 3, 'image_path' => 'retained-3.png']);
+            $this->assertDatabaseHas('store_interior_images', ['id' => 50, 'store_id' => 102]);
+            $this->assertDatabaseMissing('store_interior_images', ['id' => 6]);
+            $this->assertFileDoesNotExist(public_path($oldPath));
+            $this->assertFileExists(public_path($new['image_path']));
+            $this->postJson('/api/store/gallery', [
+                'base_image_ids' => '[1,2,3,4,5,6]',
+                'manifest' => '[{"id":1},{"id":2},{"id":3},{"id":4},{"id":5}]',
+            ])->assertStatus(409);
+            $this->postJson('/api/store/me')->assertOk()->assertJsonPath('data.store.interior_images.0.id', 3);
+        } finally {
+            @unlink(public_path($oldPath));
+            if (isset($new['image_path'])) @unlink(public_path($new['image_path']));
+        }
+    }
+
+    public function test_logout_clears_only_matching_push_subscription(): void
+    {
+        DB::statement('ALTER TABLE users ADD COLUMN updated_at TEXT');
+        DB::statement('CREATE TABLE user_device_tokens (id INTEGER PRIMARY KEY, user_id INTEGER, device_token TEXT, created_at TEXT, updated_at TEXT)');
+        DB::table('users')->where('id', 201)->update(['one_signal_device_id' => 'current-device']);
+        $this->loginAs(201);
+        $this->postJson('/api/logout', ['one_signal_device_id' => 'different-device'])
+            ->assertOk()->assertJsonPath('status', 'success');
+        $this->assertDatabaseHas('users', ['id' => 201, 'one_signal_device_id' => 'current-device']);
+        $this->loginAs(201);
+        $this->postJson('/api/logout', ['one_signal_device_id' => 'current-device'])
+            ->assertOk()->assertJsonPath('status', 'success');
+        $this->assertDatabaseHas('users', ['id' => 201, 'one_signal_device_id' => null]);
     }
 
     public function test_guest_store_engagement_has_boolean_false_and_null_rating(): void

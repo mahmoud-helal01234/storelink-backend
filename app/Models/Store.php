@@ -59,7 +59,7 @@ class Store extends Model
 
     public function interiorImages()
     {
-        return $this->hasMany(StoreInteriorImage::class, 'store_id', 'user_id');
+        return $this->hasMany(StoreInteriorImage::class, 'store_id', 'user_id')->orderBy('sort_order')->orderBy('id');
     }
 
     public function followers()
