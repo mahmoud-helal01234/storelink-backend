@@ -117,6 +117,7 @@ class StoreOffersService
                 'whatsapp_number' => $offer->store->whatsapp_number,
             ],
             'participating_branches' => $offer->branches,
+            'status' => $offer->status,
         ];
     }
 
