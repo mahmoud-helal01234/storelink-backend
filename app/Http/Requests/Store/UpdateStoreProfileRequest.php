@@ -31,6 +31,8 @@ class UpdateStoreProfileRequest extends FormRequest
      */
     public function rules()
     {
+        // Completed profiles may submit only edited fields; onboarding still requires a complete profile.
+        $required = (int) $this->getLoggedInUser()->is_profile_completed === 1 ? 'sometimes|required' : 'required';
 
         return [
             'email' => [
@@ -45,16 +47,16 @@ class UpdateStoreProfileRequest extends FormRequest
             ],
             'password'              => 'sometimes|string|min:6',
             'current_password'      => 'required_with:password|string',
-            'lat'                   => 'required|numeric',
-            'long'                  => 'required|numeric',
+            'lat'                   => $required . '|numeric|between:-90,90',
+            'long'                  => $required . '|numeric|between:-180,180',
             'logo_image'            =>  'sometimes|' . FormRequestRulesConstant::ImageValidation,
             'cover_image'           =>  'sometimes|' . FormRequestRulesConstant::ImageValidation,
-            'address_ar'            => 'required|string|max:255',
-            'address_en'            => 'required|string|max:255',
-            'name_en'               => 'required|string|max:100',
-            'name_ar'               => 'required|string|max:100',
-            'delivery_charge'       => 'required|string|max:100',
-            'first_phone_number'    => 'required|string|max:13',
+            'address_ar'            => $required . '|string|max:255',
+            'address_en'            => $required . '|string|max:255',
+            'name_en'               => $required . '|string|max:100',
+            'name_ar'               => $required . '|string|max:100',
+            'delivery_charge'       => $required . '|string|max:100',
+            'first_phone_number'    => $required . '|string|max:13',
             'second_phone_number'   => 'sometimes|nullable|string|max:13',
             'whatsapp_number'       => 'sometimes|nullable|string|max:13',
             'telegram_number'       => 'sometimes|nullable|string|max:13',
@@ -65,7 +67,7 @@ class UpdateStoreProfileRequest extends FormRequest
             'website_url'           => 'sometimes|nullable|url|max:255',
             'interior_images'       => 'sometimes|array|min:5|max:10',
             'interior_images.*'     => 'required|' . FormRequestRulesConstant::ImageValidation,
-            'delivery_type'         => ['required', Rule::in(['no_delivery', 'free_delivery', 'based_on_location', 'fixed_price'])]
+            'delivery_type'         => [...explode('|', $required), Rule::in(['no_delivery', 'free_delivery', 'based_on_location', 'fixed_price'])]
 
         ];
     }
