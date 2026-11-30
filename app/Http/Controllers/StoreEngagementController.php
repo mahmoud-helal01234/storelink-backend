@@ -58,8 +58,15 @@ class StoreEngagementController extends Controller
         return $this->apiResponse($this->storeEngagementService->getStoreReviewsForOwner());
     }
 
-    public function getStoreStatistics()
+    public function getStoreStatistics(\Illuminate\Http\Request $request)
     {
-        return $this->apiResponse($this->storeEngagementService->getStoreStatistics());
+        $validator = \Illuminate\Support\Facades\Validator::make($request->query(), [
+            'days' => 'sometimes|required|integer|in:7,30,90',
+        ]);
+        if ($validator->fails()) {
+            return $this->apiResponse(null, false, $validator->errors()->first(), 422);
+        }
+        $days = $validator->validated()['days'] ?? null;
+        return $this->apiResponse($this->storeEngagementService->getStoreStatistics($days === null ? null : (int) $days));
     }
 }
