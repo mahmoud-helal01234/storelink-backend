@@ -1,0 +1,97 @@
+name: Production deployment preflight
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/production-preflight.yml'
+      - '.github/scripts/production-preflight.sh'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: shopround-production
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TARGET: b68a0b7e645a2558e5c9add2265cca1b6da3f7d4
+      BASE: 603375d4229da1600fe0f22b474edb1e1dbd25b4
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify successful regression run for exact target
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46486717624 \
+            --jq '[.head_sha,.conclusion] | @tsv' | grep -Fx "$TARGET"$'\t'success
+      - name: Generate runtime-only comparison manifest
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, subprocess
+          def runtime(path):
+              return path in ('artisan','composer.json','composer.lock','.htaccess') or path.startswith(('app/','bootstrap/','config/','database/migrations/','database/seeders/','resources/','routes/','public/')) and not path.startswith(('public/images/','public/storage/','public/.well-known/','bootstrap/cache/'))
+          def entries(ref):
+              result = {}
+              for item in subprocess.check_output(['git','ls-tree','-rz',ref]).split(b'\0'):
+                  if not item: continue
+                  meta,path = item.decode().split('\t',1)
+                  if not runtime(path): continue
+                  mode,kind,oid = meta.split()
+                  if kind != 'blob' or mode not in ('100644','100755') or any(c in path for c in '\n\r\t'):
+                      raise RuntimeError('Unsupported runtime entry')
+                  result[path] = oid
+              return result
+          old,new = entries(os.environ['BASE']),entries(os.environ['TARGET'])
+          with open(os.environ['RUNNER_TEMP']+'/manifest','w') as f:
+              for path in sorted(old.keys() | new.keys()):
+                  f.write('\t'.join((old.get(path,'-'),new.get(path,'-'),path))+'\n')
+          PY
+      - name: Backup and compare production source
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH; do
+            [[ -n "${!name:-}" ]] || { echo "::error::Missing $name"; exit 1; }
+          done
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$SSH_USERNAME" =~ ^[a-zA-Z0-9_-]+$ ]]
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh-keygen -F "[$SSH_HOST]:$SSH_PORT" -f "$tmp/known_hosts" >/dev/null
+          printf -v args '%q ' "$DEPLOY_PATH" "$BASE" "$TARGET"
+          {
+            printf 'umask 077\nmanifest=$(mktemp)\ntrap '\''rm -f -- "$manifest"'\'' EXIT\ncat > "$manifest" << '\''SHOPROUND_MANIFEST_END'\''\n'
+            cat "$RUNNER_TEMP/manifest"
+            printf 'SHOPROUND_MANIFEST_END\n'
+            cat .github/scripts/production-preflight.sh
+          } > "$tmp/remote"
+          rc=0
+          ssh -F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null \
+            -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 \
+            "$SSH_HOST" "bash -s -- $args" < "$tmp/remote" > "$tmp/result" 2>"$tmp/error" || rc=$?
+          grep -E '^(BACKUP=(verified|failed)|BACKUP_BYTES=[0-9]+|BASE_MATCH=(yes|no)|RUNTIME_FILES=[0-9]+|ALREADY_TARGET=[0-9]+|SAFE_CHANGES=[0-9]+|LOCAL_ONLY_CHANGES=[0-9]+|CONFLICTS=[0-9]+|UNTRACKED_RUNTIME=[0-9]+|PLAN=(blocked|review_required)|CHECK=complete)$' "$tmp/result" || true
+          if [[ "$rc" != 0 ]] || ! grep -Fxq 'CHECK=complete' "$tmp/result"; then
+            echo "::error::Preflight did not complete; remote output withheld to protect private server data."
+            exit 1
+          fi
+          echo "Preflight only: no production code or database changes."
