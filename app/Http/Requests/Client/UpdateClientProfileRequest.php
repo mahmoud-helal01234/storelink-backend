@@ -30,10 +30,12 @@ class UpdateClientProfileRequest extends FormRequest
      */
     public function rules()
     {
+        // Completed profiles may submit only edited fields; onboarding still requires a complete profile.
+        $required = (int) $this->getLoggedInUser()->is_profile_completed === 1 ? 'sometimes|required' : 'required';
 
         return [
             'name'          => 'sometimes|nullable|string|max:100',
-            'address'       => 'required|string|max:255',
+            'address'       => $required . '|string|max:255',
             'email' => [
                 'sometimes',
                 'nullable',
@@ -44,11 +46,11 @@ class UpdateClientProfileRequest extends FormRequest
                     // ->where(fn($query) => $query->where('role', 'client'))
                     ->ignore($this->getLoggedInUserClientId()),
             ],
-            'phone'         => 'required|string|max:255',
+            'phone'         => $required . '|string|max:255',
             'password'      => 'sometimes|nullable|string|min:6',
             'current_password' => 'required_with:password|string',
-            'lat'           => 'required|numeric',
-            'long'          => 'required|numeric'
+            'lat'           => $required . '|numeric|between:-90,90',
+            'long'          => $required . '|numeric|between:-180,180'
         ];
     }
 
