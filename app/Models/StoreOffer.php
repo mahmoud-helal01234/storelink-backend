@@ -10,12 +10,14 @@ class StoreOffer extends Model
     use FileUploadTrait;
 
     protected $fillable = [
-        'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value'
+        'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'buy_quantity', 'free_quantity'
     ];
 
     protected $casts = [
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
+        'buy_quantity' => 'integer',
+        'free_quantity' => 'integer',
     ];
 
     protected $appends = ['status'];

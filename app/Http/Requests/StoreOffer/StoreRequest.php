@@ -17,6 +17,14 @@ class StoreRequest extends FormRequest
         return true;
     }
 
+    protected function prepareForValidation()
+    {
+        // Accept the mobile UI label while retaining the stored enum value.
+        if ($this->input('offer_type') === 'items') {
+            $this->merge(['offer_type' => 'pieces']);
+        }
+    }
+
     public function rules()
     {
         return [
@@ -28,7 +36,9 @@ class StoreRequest extends FormRequest
             'starts_at' => 'required|date',
             'ends_at' => 'required|date|after:starts_at',
             'offer_type' => 'required|in:percentage,price,pieces',
-            'display_value' => 'required|numeric|min:0.01',
+            'display_value' => 'required_without:buy_quantity|numeric|min:0.01',
+            'buy_quantity' => 'sometimes|required|integer|min:1|max:99999999',
+            'free_quantity' => 'sometimes|required|integer|min:1|max:99999999',
             'category_id' => 'required|integer|exists:categories,id',
             'branches' => 'required|array|min:1',
             'branches.*' => 'required|integer|distinct|exists:store_branches,id',

@@ -36,6 +36,7 @@ class StoreReviewsTest extends TestCase
         $db->statement('CREATE TABLE categories (id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT)');
         $db->statement('CREATE TABLE store_category (store_id INTEGER, category_id INTEGER)');
         $db->statement('CREATE TABLE store_offers (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, category_id INTEGER, name_ar TEXT, name_en TEXT, image TEXT, details_ar TEXT, details_en TEXT, starts_at TEXT, ends_at TEXT, offer_type TEXT, display_value NUMERIC, created_at TEXT, updated_at TEXT)');
+        (require database_path('migrations/2026_11_30_000001_add_quantities_to_store_offers.php'))->up();
         $db->statement('CREATE TABLE store_offer_branches (store_offer_id INTEGER, store_branch_id INTEGER, PRIMARY KEY(store_offer_id, store_branch_id), FOREIGN KEY(store_offer_id) REFERENCES store_offers(id) ON DELETE CASCADE, FOREIGN KEY(store_branch_id) REFERENCES store_branches(id) ON DELETE CASCADE)');
         $db->statement('CREATE TABLE store_offer_interactions (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_offer_id, visitor_id, event))');
         $db->statement('CREATE TABLE store_offer_notification_recipients (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, sent_at TEXT, UNIQUE(store_offer_id, client_id))');
@@ -171,7 +172,7 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/client/offers')->assertOk()->assertJsonCount(1, 'data');
         $this->loginAs(201);
         $detail = $this->getJson('/api/client/offers/'.$id)->assertOk();
-        $this->assertSame(['id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'category', 'store', 'participating_branches', 'status'], array_keys($detail->json('data')));
+        $this->assertSame(['id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'category', 'store', 'participating_branches', 'status', 'buy_quantity', 'free_quantity'], array_keys($detail->json('data')));
         $this->assertSame(['id', 'name_en', 'name_ar', 'phone', 'whatsapp_number'], array_keys($detail->json('data.store')));
         $this->postJson('/api/client/offers/'.$id.'/click')->assertExactJson(['status' => true, 'data' => ['recorded' => true], 'message' => null]);
         DB::table('users')->where('id', 101)->update(['active' => 0]);
@@ -589,5 +590,52 @@ class StoreReviewsTest extends TestCase
         $this->postJson('/api/client/updateProfile', ['name' => 'Incomplete'])
             ->assertOk()->assertJsonPath('status', false);
         $this->assertDatabaseHas('users', ['id' => 202, 'is_profile_completed' => 0]);
+    }
+
+    public function test_pieces_offers_support_buy_and_free_quantities_and_legacy_values(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        $pieces = array_replace($payload, ['offer_type' => 'items', 'buy_quantity' => 1, 'free_quantity' => 2]);
+        unset($pieces['display_value']);
+        $created = $this->postJson('/api/store/offers', $pieces)->assertOk()
+            ->assertJsonPath('data.offer_type', 'pieces')
+            ->assertJsonPath('data.buy_quantity', 1)->assertJsonPath('data.free_quantity', 2);
+        $id = $created->json('data.id');
+        $this->assertDatabaseHas('store_offers', ['id' => $id, 'buy_quantity' => 1, 'free_quantity' => 2, 'display_value' => 2]);
+        $this->postJson('/api/store/offers/'.$id, ['buy_quantity' => 3])
+            ->assertOk()->assertJsonPath('data.buy_quantity', 3)->assertJsonPath('data.free_quantity', 2);
+        $this->postJson('/api/store/offers/'.$id, ['free_quantity' => 4])
+            ->assertOk()->assertJsonPath('data.free_quantity', 4);
+        $this->postJson('/api/store/offers/'.$id, ['display_value' => 5])
+            ->assertOk()->assertJsonPath('data.free_quantity', 5);
+        $this->postJson('/api/store/offers/'.$id, ['free_quantity' => 2, 'display_value' => 3])->assertStatus(422);
+        $this->getJson('/api/store/offers')->assertOk()->assertJsonPath('data.0.buy_quantity', 3);
+        $this->getJson('/api/client/offers')->assertOk()->assertJsonPath('data.0.free_quantity', 5);
+        $legacy = $this->postJson('/api/store/offers', array_replace($payload, ['offer_type' => 'pieces', 'display_value' => 2]))
+            ->assertOk()->assertJsonPath('data.buy_quantity', null)->assertJsonPath('data.free_quantity', null)->json('data.id');
+        $this->postJson('/api/store/offers/'.$legacy, ['buy_quantity' => 1])->assertStatus(422);
+        $this->postJson('/api/store/offers/'.$legacy, ['buy_quantity' => 1, 'free_quantity' => 3])->assertOk()
+            ->assertJsonPath('data.free_quantity', 3);
+        $this->loginAs(201);
+        $this->getJson('/api/client/offers/'.$id)->assertOk()->assertJsonPath('data.buy_quantity', 3)->assertJsonPath('data.free_quantity', 5);
+        $this->loginAs(101);
+        $this->postJson('/api/store/offers/'.$id, ['offer_type' => 'percentage', 'display_value' => 20])
+            ->assertOk()->assertJsonPath('data.buy_quantity', null)->assertJsonPath('data.free_quantity', null);
+    }
+
+    public function test_offer_quantities_reject_invalid_or_incompatible_values(): void
+    {
+        $payload = $this->offerFixture();
+        $this->loginAs(101);
+        $base = array_replace($payload, ['offer_type' => 'pieces', 'display_value' => 2]);
+        $this->postJson('/api/store/offers', array_replace($base, ['buy_quantity' => 1]))->assertStatus(422);
+        $this->postJson('/api/store/offers', array_replace($base, ['free_quantity' => 2]))->assertStatus(422);
+        foreach ([0, -1, 1.5] as $bad) {
+            $this->postJson('/api/store/offers', array_replace($base, ['buy_quantity' => $bad, 'free_quantity' => 2]))
+                ->assertOk()->assertJsonPath('status', false);
+        }
+        $this->postJson('/api/store/offers', array_replace($payload, ['buy_quantity' => 1, 'free_quantity' => 2]))->assertStatus(422);
+        $this->assertDatabaseCount('store_offers', 0);
     }
 }

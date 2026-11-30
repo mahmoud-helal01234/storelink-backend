@@ -37,7 +37,7 @@ class StoreOffersService
                 });
             })
             ->orderBy('ends_at')->orderBy('id')
-            ->get(['id', 'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value']);
+            ->get(['id', 'store_id', 'category_id', 'name_ar', 'name_en', 'image', 'details_ar', 'details_en', 'starts_at', 'ends_at', 'offer_type', 'display_value', 'buy_quantity', 'free_quantity']);
 
         $hasLocation = isset($filters['lat'], $filters['long']);
         foreach ($offers as $offer) {
@@ -118,6 +118,8 @@ class StoreOffersService
             ],
             'participating_branches' => $offer->branches,
             'status' => $offer->status,
+            'buy_quantity' => $offer->buy_quantity,
+            'free_quantity' => $offer->free_quantity,
         ];
     }
 
@@ -129,6 +131,7 @@ class StoreOffersService
         $this->assertCategoryBelongsToStore($data['category_id'], $storeId);
         $data['store_id'] = $storeId;
 
+        $data = $this->normalizeOfferQuantities($data);
         $this->assertOfferValue($data['offer_type'], $data['display_value']);
 
         return DB::transaction(function () use ($data, $branchIds, $storeId) {
@@ -164,6 +167,7 @@ class StoreOffersService
                 $this->assertCategoryBelongsToStore($categoryId, $storeId);
             }
 
+            $data = $this->normalizeOfferQuantities($data, $offer);
             $this->assertOfferValue($data['offer_type'] ?? $offer->offer_type, $data['display_value'] ?? $offer->display_value);
             $offer->update($data);
             if ($branchIds !== null) {
@@ -239,6 +243,50 @@ class StoreOffersService
             // Historical field: unique targeted users after provider acceptance, not confirmed delivery.
             return ['recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count()];
         });
+    }
+
+    private function normalizeOfferQuantities(array $data, ?StoreOffer $existing = null): array
+    {
+        $type = $data['offer_type'] ?? $existing?->offer_type;
+        $hasBuy = array_key_exists('buy_quantity', $data);
+        $hasFree = array_key_exists('free_quantity', $data);
+        if ($type !== 'pieces') {
+            if ($hasBuy || $hasFree) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'Quantities are only supported for pieces offers.', 422));
+            }
+            if ($existing?->offer_type === 'pieces') {
+                $data['buy_quantity'] = null;
+                $data['free_quantity'] = null;
+            }
+            if (!isset($data['display_value']) && ($existing === null || $existing->offer_type !== $type)) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'Display value is required for this offer type.', 422));
+            }
+            return $data;
+        }
+
+        $buy = $data['buy_quantity'] ?? $existing?->buy_quantity;
+        $free = $data['free_quantity'] ?? $existing?->free_quantity;
+        if ($hasBuy || $hasFree || $buy !== null || $free !== null) {
+            if ($buy === null || $free === null) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'Both buy_quantity and free_quantity are required.', 422));
+            }
+            // Legacy edits to display_value map to the free quantity for a structured pieces offer.
+            if (!$hasFree && isset($data['display_value'])) {
+                $free = $data['display_value'];
+            }
+            if ((float) $free < 1 || (float) $free > 99999999 || floor((float) $free) !== (float) $free) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'Free quantity must be a positive whole number.', 422));
+            }
+            if ($hasFree && isset($data['display_value']) && (float) $data['display_value'] !== (float) $free) {
+                throw new HttpResponseException($this->apiResponse(null, false, 'Display value must match free_quantity for pieces offers.', 422));
+            }
+            $data['buy_quantity'] = (int) $buy;
+            $data['free_quantity'] = (int) $free;
+            $data['display_value'] = (int) $free;
+        } elseif (!isset($data['display_value']) && ($existing === null || $existing->offer_type !== 'pieces')) {
+            throw new HttpResponseException($this->apiResponse(null, false, 'Provide both quantities or a legacy display value.', 422));
+        }
+        return $data;
     }
 
     private function assertOfferValue($type, $value)
