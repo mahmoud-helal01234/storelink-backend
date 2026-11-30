@@ -165,6 +165,8 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
     Route::group(['middleware' => ['authenticate', 'profile.completed']], function () {
 
         Route::post('oneSignalDeviceId', 'AuthController@oneSignalDeviceIdStore');
+        // Backward-compatible endpoint used by both released Flutter apps.
+        Route::post('user/update-onesignal-device-id', 'AuthController@oneSignalDeviceIdStore');
 
         Route::get('notification', 'NotificationsController@get');
         Route::get('notification/unread-count', 'NotificationsController@getUnreadCount');
@@ -181,6 +183,8 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
         Route::group(['middleware' => ['profile.completed']], function () {
             Route::post('client/me', 'ClientsController@me');
             Route::post('client/updateLocation', 'ClientsController@updateLocation');
+            // Legacy customer app path; keep the client-only middleware and validation.
+            Route::post('store/updateLocation', 'ClientsController@updateLocation');
 
         });
     });
