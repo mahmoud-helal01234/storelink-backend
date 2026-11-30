@@ -1,0 +1,37 @@
+name: Production migration diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/production-migration-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      PHP_BIN: ${{ secrets.PHP_BIN }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect migration failure and current schema
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          printf -v args '%q ' "$PHP_BIN"
+          rc=0
+          ssh -F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 "$SSH_HOST" "bash -s -- $args" < .github/scripts/production-migration-diagnostic.sh > "$tmp/out" 2>"$tmp/err" || rc=$?
+          grep -E '^(MIGRATION_NAME=[a-zA-Z0-9_]+|SQLSTATE=[a-zA-Z0-9]+|MYSQL_ERRNO=[0-9]+|REASON=[A-Z_]+|PENDING_NAME=[a-zA-Z0-9_]+|PENDING=[0-9]+|TRIGGER=[0-9]+|PROMO_STORE_ID=(yes|no)|PIVOT_PK=(expected|other)|CHECK=complete)$' "$tmp/out" || true
+          [[ "$rc" == 0 ]] && grep -Fxq CHECK=complete "$tmp/out"
