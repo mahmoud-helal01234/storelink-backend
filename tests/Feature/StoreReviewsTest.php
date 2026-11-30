@@ -568,4 +568,26 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/store/statistics?days=90')->assertOk()->assertJsonCount(90, 'data.daily_views');
         $this->getJson('/api/store/statistics?days=8')->assertStatus(422);
     }
+
+    public function test_completed_profiles_accept_partial_edits_and_incomplete_profiles_require_full_data(): void
+    {
+        DB::statement('ALTER TABLE users ADD COLUMN is_social INTEGER DEFAULT 0');
+        DB::statement('ALTER TABLE users ADD COLUMN updated_at TEXT');
+        DB::statement('ALTER TABLE stores ADD COLUMN updated_at TEXT');
+        $this->loginAs(201);
+        $this->postJson('/api/client/updateProfile', ['name' => 'Updated client'])
+            ->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseHas('clients', ['user_id' => 201, 'name' => 'Updated client', 'phone' => 'private']);
+        $this->postJson('/api/client/updateProfile', ['lat' => 91])
+            ->assertOk()->assertJsonPath('status', false);
+        $this->loginAs(101);
+        $this->postJson('/api/store/updateProfile', ['name_en' => 'Updated store'])
+            ->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseHas('stores', ['user_id' => 101, 'name_en' => 'Updated store', 'name_ar' => 'متجر النور']);
+        DB::table('users')->where('id', 202)->update(['is_profile_completed' => 0]);
+        $this->loginAs(202);
+        $this->postJson('/api/client/updateProfile', ['name' => 'Incomplete'])
+            ->assertOk()->assertJsonPath('status', false);
+        $this->assertDatabaseHas('users', ['id' => 202, 'is_profile_completed' => 0]);
+    }
 }
