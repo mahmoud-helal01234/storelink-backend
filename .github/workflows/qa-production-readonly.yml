@@ -98,3 +98,64 @@ jobs:
           print(f'QA_SUMMARY pass={counts["PASS"]} fail={counts["FAIL"]} blocked={counts["BLOCKED"]}', flush=True)
           raise SystemExit(1 if counts['FAIL'] or counts['BLOCKED'] else 0)
           PY
+      - name: Check rejected authentication and recovery requests only
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import urllib.request
+          import urllib.error
+          from collections import Counter
+
+          BASE = 'https://backend.shopround.net/api/'
+          # Empty or deliberately malformed payloads cannot send mail, create
+          # recovery records, reset passwords, or mutate a real user's data.
+          cases = [
+              ('AUTH-LIVE-01', 'password/recovery/request', {}, 422, 'validation'),
+              ('AUTH-LIVE-02', 'password/recovery/request', {'email':'invalid'}, 422, 'validation'),
+              ('AUTH-LIVE-03', 'password/recovery/verify', {}, 422, 'validation'),
+              ('AUTH-LIVE-04', 'password/recovery/reset', {'reset_token':'invalid'}, 422, 'validation'),
+              ('AUTH-LIVE-05', 'resetPassword', {}, 401, 'rejected'),
+              ('AUTH-LIVE-06', 'logout', {}, 401, 'rejected'),
+              ('AUTH-LIVE-07', 'user/update-onesignal-device-id', {}, 401, 'rejected'),
+              ('AUTH-LIVE-08', 'client/updateProfile', {}, 401, 'rejected'),
+              ('AUTH-LIVE-09', 'store/updateProfile', {}, 401, 'rejected'),
+          ]
+          counts = Counter()
+          for case_id, path, payload, expected, kind in cases:
+              try:
+                  req = urllib.request.Request(BASE + path,
+                      data=json.dumps(payload).encode(),
+                      headers={'Accept':'application/json','Content-Type':'application/json',
+                               'Accept-Language':'en','User-Agent':'ShopRound-QA/1.0'},
+                      method='POST')
+                  try:
+                      response = urllib.request.urlopen(req, timeout=15)
+                  except urllib.error.HTTPError as e:
+                      response = e
+                  with response:
+                      code = response.status
+                      obj = json.loads(response.read(256 * 1024))
+                  if code != expected:
+                      print(f'{case_id}=FAIL expected_http={expected} actual_http={code}', flush=True)
+                      counts['FAIL'] += 1
+                      continue
+                  if not isinstance(obj,dict):
+                      raise ValueError('not an object')
+                  if kind == 'validation' and not isinstance(obj.get('errors'),dict):
+                      raise ValueError('validation envelope missing')
+                  if kind == 'rejected' and obj.get('status') is not False:
+                      raise ValueError('auth envelope missing')
+                  if obj.get('status') is True or obj.get('token') or obj.get('reset_token'):
+                      raise ValueError('unexpected successful authentication')
+                  print(f'{case_id}=PASS http={code}', flush=True)
+                  counts['PASS'] += 1
+              except (ValueError,TypeError,KeyError):
+                  print(f'{case_id}=FAIL response_contract', flush=True)
+                  counts['FAIL'] += 1
+              except Exception as e:
+                  print(f'{case_id}=BLOCKED transport={type(e).__name__}', flush=True)
+                  counts['BLOCKED'] += 1
+          print(f'AUTH_QA_SUMMARY pass={counts["PASS"]} fail={counts["FAIL"]} blocked={counts["BLOCKED"]}', flush=True)
+          raise SystemExit(1 if counts['FAIL'] or counts['BLOCKED'] else 0)
+          PY
