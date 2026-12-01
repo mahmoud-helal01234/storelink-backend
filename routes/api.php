@@ -51,6 +51,9 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
     Route::post('store/social_login', 'StoresController@socialLogin');
 
     Route::post('forgetPassword', 'AuthController@forgetPassword');
+    Route::post('password/recovery/request', 'PasswordRecoveryController@requestCode');
+    Route::post('password/recovery/verify', 'PasswordRecoveryController@verifyCode');
+    Route::post('password/recovery/reset', 'PasswordRecoveryController@reset');
     Route::post('sendOTP', 'AuthController@sendOTP');
     Route::post('verifyOTP', 'AuthController@verifyOTP');
 

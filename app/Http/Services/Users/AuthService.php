@@ -22,6 +22,7 @@ use App\Http\Resources\Auth\ClientLoginResource;
 use App\Models\ConfirmationCode;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
 
 class AuthService
 {
@@ -54,30 +55,30 @@ class AuthService
 
     public function verifyOTP($request)
     {
-        DB::beginTransaction();
         $email = $request['email'];
-        $otp = $request['otp'];
-        $ConfirmationCode = ConfirmationCode::where(['email' => $email, 'code' => $otp, 'active' => 1])->get()->first();
-        if ($ConfirmationCode == null) {
-            throw new HttpResponseException($this->apiResponse(null, false, __('invalid otp')));
+        $key = 'registration-otp:verify:'.hash('sha256', mb_strtolower(trim($email)));
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('Too many attempts. Try again later.'), 429));
         }
-        if ($ConfirmationCode->created_at->addMinutes(5)->isPast()) {
-            throw new HttpResponseException($this->apiResponse(null, false, __('otp expired')));
-        }
-
-        $ConfirmationCode->active = 0;
-        $ConfirmationCode->save();
-        $user = User::where('email', $email)->first();
-        $user->is_verified = 1;
-        $user->save();
-        if ($user == null) {
-            throw new HttpResponseException($this->apiResponse(null, false, __('user not found')));
-        }
-        $token = JWTAuth::fromUser($user);
-        $user['token'] = $token;
-        DB::commit();
-
-        return $user;
+        RateLimiter::hit($key, 300);
+        return DB::transaction(function () use ($request, $email) {
+            $user = User::where('email', $email)->whereIn('role', ['client','store'])
+                ->whereNull('deleted_at')->where('is_verified', 0)->lockForUpdate()->first();
+            if (!$user) {
+                throw new HttpResponseException($this->apiResponse(null, false, __('invalid otp'), 422));
+            }
+            $code = ConfirmationCode::where(['email' => $email, 'code' => $request['otp'], 'active' => 1])
+                ->lockForUpdate()->first();
+            if (!$code || $code->created_at->copy()->addMinutes(5)->isPast()) {
+                throw new HttpResponseException($this->apiResponse(null, false, __('invalid otp'), 422));
+            }
+            $code->active = 0;
+            $code->save();
+            $user->is_verified = 1;
+            $user->save();
+            $user['token'] = JWTAuth::fromUser($user);
+            return $user;
+        });
     }
 
     public function resetPassword($request)
@@ -104,31 +105,18 @@ class AuthService
         return;
     }
 
-    public function deleteMyAccount($request){
-        DB::beginTransaction();
-        $email = $request['email'];
-        $otp = $request['otp'];
-        $ConfirmationCode = ConfirmationCode::where(['email' => $email, 'code' => $otp, 'active' => 1])->get()->first();
-        if($ConfirmationCode == null){
-            throw new HttpResponseException($this->apiResponse(null, false, __('invalid otp')));
-        }
-        if($ConfirmationCode->created_at->addMinutes(5)->isPast()){
-            throw new HttpResponseException($this->apiResponse(null, false, __('otp expired')));
-        }   
-
-        $ConfirmationCode->active = 0;
-        $ConfirmationCode->save();
-        $user = User::where('email', $email)->first();
-        if($user == null){
-            throw new HttpResponseException($this->apiResponse(null, false, __('user not found')));
-        }
-
-        $user->delete();
-        DB::commit();
+    public function deleteMyAccount($request)
+    {
+        throw new HttpResponseException($this->apiResponse(null, false, __('Sign in to delete your account.'), 410));
     }
 
     public function sendOTP($email){
-        $otp = rand(100000, 999999);
+        $key = 'registration-otp:send:'.hash('sha256', mb_strtolower(trim($email)));
+        if (RateLimiter::tooManyAttempts($key, 3)) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('Too many attempts. Try again later.'), 429));
+        }
+        RateLimiter::hit($key, 900);
+        $otp = random_int(100000, 999999);
         ConfirmationCode::updateOrCreate(
             ['email' => $email],
             ['code' => $otp,'active' => 1, 'created_at' => now()]
@@ -139,24 +127,14 @@ class AuthService
         // return $otp; // for testing purposes only
     }
 
-    public function sendOTPRequest($request){
-        
-        if(User::where('email', $request['email'])->first() == null){
-            throw new HttpResponseException($this->apiResponse(null, false, __('user not found')));
+    public function sendOTPRequest($request)
+    {
+        $user = User::where('email', $request['email'])->whereIn('role',['client','store'])
+            ->whereNull('deleted_at')->where('is_verified', 0)->first();
+        if (!$user) {
+            throw new HttpResponseException($this->apiResponse(null, false, __('invalid otp'), 422));
         }
-        
-        return $this->sendOTP($request['email']);
-            
-    }
-    
-    public function forgetPassword($request){
-        
-        if(User::where('email', $request['email'])->first() == null){
-            throw new HttpResponseException($this->apiResponse(null, false, __('user not found')));
-        }
-        
-        return $this->sendOTP($request['email']);
-            
+        return $this->sendOTP($user->email);
     }
 
     public function socialLogin() {}

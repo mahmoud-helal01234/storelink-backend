@@ -44,3 +44,4 @@ jobs:
       - run: vendor/bin/phpunit tests/Feature/FlutterApiContractTest.php
       - run: vendor/bin/phpunit tests/Feature/StoreReviewsTest.php
       - run: vendor/bin/phpunit tests/Unit/StoreWorkingHoursTest.php
+      - run: vendor/bin/phpunit tests/Feature/PasswordRecoveryTest.php

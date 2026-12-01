@@ -173,13 +173,9 @@ class AuthController extends Controller
         return $this->apiResponse(status: true,message: __('success.otp_sent'));
     }
 
-    public function forgetPassword(SendOTPRequest $request)
+    public function forgetPassword(Request $request)
     {
-
-        $user = $request->validated();
-        $this->authService->sendOTPRequest($user);
-
-        return $this->apiResponse(status: true,message: __('success.otp_sent'));
+        return app(PasswordRecoveryController::class)->requestCode($request);
     }
 
     public function deleteMyAccountAuthenticated(){
