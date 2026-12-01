@@ -55,6 +55,13 @@ class IsAuthenticatedDeactivated extends BaseMiddleware
 
             }
             
+            if ($user instanceof \App\Models\User && config('auth.guards.authenticate.driver') === 'jwt') {
+                $version = auth()->guard('authenticate')->payload()->get('sv');
+                if (!hash_equals((string) ($user->auth_session_version ?? ''), (string) ($version ?? ''))) {
+                    return $this->apiResponse(null, false, 'Session expired', 401);
+                }
+            }
+
         } catch (Exception $e) {
 
             if ($e instanceof \Tymon\JWTAuth\Exceptions\TokenInvalidException){

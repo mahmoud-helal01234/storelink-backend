@@ -23,6 +23,7 @@ use App\Models\ConfirmationCode;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Cache;
 
 class AuthService
 {
@@ -47,10 +48,19 @@ class AuthService
     {
 
         $userId = $this->getLoggedInUser()->id;
-        $user = User::find($userId);
-        $user->one_signal_device_id = $data['one_signal_device_id'];
-        $user->save();
-        return $user;
+        $device = $data['one_signal_device_id'];
+        // One subscription belongs to only one account at a time, including
+        // after an offline logout followed by sign-in to a different account.
+        return Cache::lock('push-subscription:'.hash('sha256', $device), 10)->block(3, function () use ($userId, $device) {
+            return DB::transaction(function () use ($userId, $device) {
+                User::where('one_signal_device_id', $device)->where('id', '<>', $userId)
+                    ->update(['one_signal_device_id' => null]);
+                $user = User::whereKey($userId)->lockForUpdate()->firstOrFail();
+                $user->one_signal_device_id = $device;
+                $user->save();
+                return $user;
+            }, 3);
+        });
     }
 
     public function verifyOTP($request)

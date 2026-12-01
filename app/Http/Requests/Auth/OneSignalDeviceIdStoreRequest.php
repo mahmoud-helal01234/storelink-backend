@@ -31,7 +31,7 @@ class OneSignalDeviceIdStoreRequest extends FormRequest
 
         return [
 
-            'one_signal_device_id' => 'required|string'
+            'one_signal_device_id' => 'required|string|max:255'
         ];
     }
 

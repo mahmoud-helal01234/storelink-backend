@@ -46,7 +46,8 @@ class User extends Authenticatable implements JWTSubject
     protected $hidden = [
         'facebook_id',
         'password',
-        'remember_token'
+        'remember_token',
+        'auth_session_version'
     ];
 
    
@@ -73,13 +74,20 @@ class User extends Authenticatable implements JWTSubject
      */
     public function getJWTCustomClaims()
     {
-        return [];
+        $version = $this->auth_session_version;
+        return $version === null ? [] : ['sv' => $version];
     }
 
     public function setPasswordAttribute($value)
     {
-        if (!is_null($value))
+        if (!is_null($value)) {
             $this->attributes['password'] = Hash::make($value);
+            // A new password invalidates all previous JWTs for this user.
+            // Random version avoids collision between concurrent changes.
+            if ($this->exists) {
+                $this->attributes['auth_session_version'] = bin2hex(random_bytes(16));
+            }
+        }
     }
 
     public function deviceTokens()
