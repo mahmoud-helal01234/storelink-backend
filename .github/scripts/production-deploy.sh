@@ -132,7 +132,7 @@ if ($argv[2] === 'inspect') {
     $pending = array_diff(array_keys($m->getMigrationFiles($root.'/database/migrations')), $ran);
     echo 'PENDING='.count($pending).PHP_EOL;
     // Earlier migrations were reconciled; only this release's additive change is approved.
-    $approved = ['2026_11_30_000002_add_sort_order_to_store_interior_images'];
+    $approved = ['2026_12_01_000001_create_mobile_password_recoveries', '2026_12_01_000002_add_auth_session_version_to_users'];
     foreach ($pending as $name) {
         if (!in_array($name, $approved, true)) {
             echo 'UNEXPECTED_MIGRATION='.$name.PHP_EOL; exit(12);
@@ -169,7 +169,9 @@ if ($argv[2] === 'schema') {
     echo 'PENDING='.count($pending).PHP_EOL;
     exit(empty($pending)
         && Illuminate\Support\Facades\Schema::hasColumns('store_offers',['category_id','buy_quantity','free_quantity'])
-        && Illuminate\Support\Facades\Schema::hasColumn('store_interior_images', 'sort_order') ? 0 : 17);
+        && Illuminate\Support\Facades\Schema::hasColumn('store_interior_images', 'sort_order')
+        && Illuminate\Support\Facades\Schema::hasTable('mobile_password_recoveries')
+        && Illuminate\Support\Facades\Schema::hasColumn('users', 'auth_session_version') ? 0 : 17);
 }
 if ($argv[2] === 'cache') {
     echo config('cache.default') === 'file' || config('cache.default') === 'array' ? 'local' : 'shared';
@@ -234,7 +236,8 @@ phase=MIGRATION
 "$php" artisan route:clear >/dev/null
 "$php" artisan view:clear >/dev/null
 "$php" artisan migrate --force \
-  --path=database/migrations/2026_11_30_000002_add_sort_order_to_store_interior_images.php >/dev/null
+  --path=database/migrations/2026_12_01_000001_create_mobile_password_recoveries.php \
+  --path=database/migrations/2026_12_01_000002_add_auth_session_version_to_users.php >/dev/null
 "$php" "$helper" "$live" schema
 echo MIGRATION=complete
 phase=CACHE
