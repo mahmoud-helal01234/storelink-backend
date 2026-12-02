@@ -42,7 +42,39 @@ class StoreOffer extends Model
     public function setImageAttribute($value)
     {
         if ($value !== null && !is_string($value)) {
-            $this->attributes['image'] = $this->uploadFile($value, 'images/store_offers', $this->attributes['image'] ?? null);
+            // Keep offer uploads independent of the image encoder's path handling.
+            $directory = public_path('images/store_offers');
+            $filename = (string) \Illuminate\Support\Str::uuid() . '.' . strtolower($value->extension());
+            $relativePath = 'images/store_offers/' . $filename;
+            $previous = $this->attributes['image'] ?? null;
+            try {
+                \Illuminate\Support\Facades\File::ensureDirectoryExists($directory, 0755, true);
+                if (!is_dir($directory) || !is_writable($directory)) {
+                    throw new \RuntimeException('Offer image directory is not writable.');
+                }
+                $manager = new \Intervention\Image\ImageManager(new \Intervention\Image\Drivers\Gd\Driver());
+                $image = $manager->read($value->getPathname());
+                $image->scaleDown(width: 512, height: 512);
+                $encoded = match (strtolower($value->extension())) {
+                    'jpg', 'jpeg' => $image->toJpeg(70),
+                    'png' => $image->toPng(),
+                    default => throw new \RuntimeException('Unsupported offer image format.'),
+                };
+                $path = $directory . DIRECTORY_SEPARATOR . $filename;
+                if (\Illuminate\Support\Facades\File::put($path, (string) $encoded) !== strlen((string) $encoded)) {
+                    throw new \RuntimeException('Offer image could not be written.');
+                }
+                $this->attributes['image'] = $relativePath;
+            } catch (\Throwable $exception) {
+                \Illuminate\Support\Facades\File::delete($directory . DIRECTORY_SEPARATOR . $filename);
+                report($exception);
+                throw new \Illuminate\Http\Exceptions\HttpResponseException(
+                    response()->json(['status' => false, 'data' => null, 'message' => 'Unable to store offer image. Please try again.'], 503)
+                );
+            }
+            if ($previous) {
+                $this->deleteFile($previous);
+            }
         } else {
             $this->attributes['image'] = $value;
         }
