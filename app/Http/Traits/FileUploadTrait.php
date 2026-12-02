@@ -9,17 +9,12 @@ trait FileUploadTrait
     protected function uploadFile($file, $location, $imagePath = null)
     {
 
-        if ($imagePath) {
-            $img = public_path($imagePath);
-            File::delete($img);
-        }
-
         $file_original_name = $file->getClientOriginalName();
-        $file_original_extension = $file->getClientOriginalExtension();
-        $file_unique_name = ($location === 'images/stores/interior' ? (string) \Illuminate\Support\Str::uuid() : time() . rand(100, 999)) . '.' . $file_original_extension;
+        $file_original_extension = strtolower($file->extension());
+        $file_unique_name = (string) \Illuminate\Support\Str::uuid() . '.' . $file_original_extension;
         $new_path = $location;
         $folder_path = public_path($new_path);
-        if ($location === 'images/stores/interior' && !File::isDirectory($folder_path)) {
+        if (!File::isDirectory($folder_path)) {
             File::ensureDirectoryExists($folder_path);
         }
 
@@ -46,6 +41,9 @@ trait FileUploadTrait
             };
         } else {
             $file->move($folder_path, $file_unique_name);
+        }
+        if ($imagePath) {
+            File::delete(public_path($imagePath));
         }
         return $new_path . '/' . $file_unique_name;
     }
