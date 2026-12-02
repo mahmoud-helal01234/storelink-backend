@@ -1,0 +1,73 @@
+name: Repair existing store advertisement 6
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/repair-store-ad-6.yml']
+permissions:
+  contents: read
+concurrency:
+  group: shopround-production
+  cancel-in-progress: false
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      PHP_BIN: ${{ secrets.PHP_BIN }}
+    steps:
+      - name: Repair exact reported legacy ad
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          for name in SSH_HOST SSH_PORT SSH_USERNAME SSH_PRIVATE_KEY SSH_KNOWN_HOSTS DEPLOY_PATH PHP_BIN; do
+            [[ -n "${!name:-}" ]] || { echo "::error::Missing $name"; exit 1; }
+          done
+          [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ && "$SSH_HOST" =~ ^[a-zA-Z0-9.-]+$ && "$SSH_USERNAME" =~ ^[a-zA-Z0-9_-]+$ ]]
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          ssh-keygen -F "[$SSH_HOST]:$SSH_PORT" -f "$tmp/known_hosts" >/dev/null
+          ssh_args=(-F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 "$SSH_HOST")
+          printf -v args '%q ' "$DEPLOY_PATH" "$PHP_BIN"
+          ssh "${ssh_args[@]}" "bash -s -- $args" <<'REMOTE'
+          set -euo pipefail
+          cd "$1"
+          "$2" <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          use Illuminate\Support\Facades\DB;
+          try {
+              DB::transaction(function () {
+                  $ad = DB::table('stores_ads')->where('id', 6)->where('store_id', 313)->whereNull('deleted_at')->lockForUpdate()->first();
+                  if (!$ad) { throw new RuntimeException('AD_NOT_FOUND'); }
+                  if ((int) $ad->active === 0) {
+                      if ((string) $ad->created_at !== (string) $ad->updated_at || (string) $ad->created_at !== '2026-12-01 13:40:14') {
+                          throw new RuntimeException('AD_CHANGED');
+                      }
+                      DB::table('stores_ads')->where('id', 6)->where('store_id', 313)->update(['active' => 1, 'updated_at' => now()]);
+                  }
+                  $visible = App\Models\StoreAd::where('id', 6)->where('active', 1)->whereHas('store.user', function ($q) { $q->where('active', 1); })->exists();
+                  if (!$visible) { throw new RuntimeException('STORE_NOT_VISIBLE'); }
+              });
+              echo "AD_REPAIR=success\n";
+          } catch (Throwable $e) {
+              echo "AD_REPAIR=failed\n";
+              exit(1);
+          }
+          PHP
+          REMOTE
+      - name: Verify public customer API returns ad 6
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --max-time 25 -H 'Accept: application/json' -H 'Cache-Control: no-cache' "https://backend.shopround.net/api/stores_ads?__verify=$GITHUB_RUN_ID" | jq -e '.status == true and any(.data[]; (.id|tostring) == "6" and (.store_id|tostring) == "313" and (.active|tostring) == "1")'
