@@ -38,7 +38,7 @@ class StoresService
             throw new HttpResponseException($this->apiResponse(null, false, __('unauthorized')));
         }
 
-        $user->store?->load(['branches', 'interiorImages']);
+        $user->store?->load(['branches', 'interiorImages', 'categories']);
         return $user;
     }
 
@@ -247,7 +247,7 @@ class StoresService
             ? (int) $viewer->id : null;
 
         $stores = Store::query()
-            ->with(['user', 'branches', 'interiorImages'])
+            ->with(['user', 'branches', 'interiorImages', 'categories'])
             ->withCount(['followers', 'reviews'])
             ->withAvg('reviews', 'rating')
             ->withClientEngagement($clientId);
