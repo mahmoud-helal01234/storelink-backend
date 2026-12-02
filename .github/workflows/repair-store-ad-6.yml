@@ -62,7 +62,9 @@ jobs:
               });
               echo "AD_REPAIR=success\n";
           } catch (Throwable $e) {
+              $reason = $e->getMessage();
               echo "AD_REPAIR=failed\n";
+              echo 'REASON=' . (in_array($reason, ['AD_NOT_FOUND', 'AD_CHANGED', 'STORE_NOT_VISIBLE'], true) ? $reason : get_class($e)) . "\n";
               exit(1);
           }
           PHP
