@@ -31,7 +31,26 @@ class UpdateStoreProfileRequest extends FormRequest
      */
     public function rules()
     {
-        // Completed profiles may submit only edited fields; onboarding still requires a complete profile.
+        // Preserve the existing full onboarding flow, but allow partial profile edits.
+        $onboarding = (int) $this->getLoggedInUser()->is_profile_completed !== 1
+            && $this->has(['lat', 'long', 'address_ar', 'address_en', 'delivery_charge', 'delivery_type']);
+        if (!$onboarding) {
+            return [
+                'logo_image' => 'sometimes|' . FormRequestRulesConstant::ImageValidation,
+                'cover_image' => 'sometimes|' . FormRequestRulesConstant::ImageValidation,
+                'name_en' => 'sometimes|required|string|max:100',
+                'name_ar' => 'sometimes|required|string|max:100',
+                'description_ar' => 'sometimes|nullable|string|max:2000',
+                'description_en' => 'sometimes|nullable|string|max:2000',
+                'category_id' => 'sometimes|required|integer|exists:categories,id',
+                'first_phone_number' => 'sometimes|required|string|max:13',
+                'whatsapp_number' => 'sometimes|nullable|string|max:13',
+                'facebook_url' => 'sometimes|nullable|url|max:255',
+                'instagram_url' => 'sometimes|nullable|url|max:255',
+                'website_url' => 'sometimes|nullable|url|max:255',
+            ];
+        }
+
         $required = (int) $this->getLoggedInUser()->is_profile_completed === 1 ? 'sometimes|required' : 'required';
 
         return [

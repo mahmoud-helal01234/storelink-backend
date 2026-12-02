@@ -76,7 +76,14 @@ class StoresService
             $newStore['cover_image'] = $request['cover_image'];
         }
 
-        $store->update($newStore);
+        DB::transaction(function () use ($store, $newStore, $request) {
+            if ($newStore !== []) {
+                $store->update($newStore);
+            }
+            if (isset($request['category_id'])) {
+                $store->categories()->sync([$request['category_id']]);
+            }
+        });
         if (isset($request['interior_images'])) {
             $this->replaceInteriorImages($store->user_id, $request['interior_images']);
         }
@@ -90,8 +97,12 @@ class StoresService
                 $newUser['password'] = $request['password'];
         }
         
-        $newUser['is_profile_completed'] = 1;
-        $store->user->update($newUser);
+        if (isset($request['lat'], $request['long'], $request['address_ar'], $request['address_en'], $request['delivery_charge'], $request['delivery_type'])) {
+            $newUser['is_profile_completed'] = 1;
+        }
+        if ($newUser !== []) {
+            $store->user->update($newUser);
+        }
         return;
     }
 
