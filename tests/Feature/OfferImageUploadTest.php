@@ -13,7 +13,7 @@ class OfferImageUploadTest extends TestCase
     {
         $original = public_path();
         $root = sys_get_temp_dir() . '/offer-upload-' . bin2hex(random_bytes(8));
-        $this->app->usePublicPath($root);
+        $this->app->instance('path.public', $root);
         try {
             foreach (['png', 'jpg'] as $extension) {
                 $offer = new StoreOffer();
@@ -28,7 +28,7 @@ class OfferImageUploadTest extends TestCase
             $offer = new StoreOffer();
             $this->assertNull($offer->image);
         } finally {
-            $this->app->usePublicPath($original);
+            $this->app->instance('path.public', $original);
             File::deleteDirectory($root);
         }
     }
