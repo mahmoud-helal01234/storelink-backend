@@ -52,7 +52,7 @@ jobs:
                   $ad = DB::table('stores_ads')->where('id', 6)->where('store_id', 313)->whereNull('deleted_at')->lockForUpdate()->first();
                   if (!$ad) { throw new RuntimeException('AD_NOT_FOUND'); }
                   if ((int) $ad->active === 0) {
-                      if ((string) $ad->created_at !== (string) $ad->updated_at || (string) $ad->created_at !== '2026-12-01 13:40:14') {
+                      if ((string) $ad->image !== 'images/store_ads/1796132414571.jpg' || (string) $ad->description_en !== 'first' || (string) $ad->description_ar !== 'first') {
                           throw new RuntimeException('AD_CHANGED');
                       }
                       DB::table('stores_ads')->where('id', 6)->where('store_id', 313)->update(['active' => 1, 'updated_at' => now()]);
