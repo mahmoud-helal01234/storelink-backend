@@ -347,6 +347,40 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => 201, 'one_signal_device_id' => null]);
     }
 
+    public function test_customer_store_lists_include_categories_and_filter_by_membership(): void
+    {
+        DB::table('categories')->insert([
+            ['id' => 12, 'name_en' => 'Groceries', 'name_ar' => 'بقالة'],
+            ['id' => 15, 'name_en' => 'Clothing', 'name_ar' => 'ملابس'],
+            ['id' => 16, 'name_en' => 'Bakery', 'name_ar' => 'مخبوزات'],
+        ]);
+        DB::table('store_category')->insert([
+            ['store_id' => 101, 'category_id' => 12],
+            ['store_id' => 101, 'category_id' => 16],
+            ['store_id' => 102, 'category_id' => 15],
+        ]);
+        $this->loginAs(201);
+        foreach (['/api/store', '/api/store?lat=30&long=31'] as $url) {
+            $stores = collect($this->getJson($url)->assertOk()->json('data'))->keyBy('user_id');
+            $categories = collect($stores[101]['categories'])->keyBy('id');
+            $this->assertSame('Groceries', $categories[12]['name_en']);
+            $this->assertSame('بقالة', $categories[12]['name_ar']);
+            $this->assertSame('Bakery', $categories[16]['name_en']);
+            $this->assertSame(15, $stores[102]['categories'][0]['id']);
+        }
+        foreach (['/api/store?category_id=12', '/api/store?category_id=12&lat=30&long=31', '/api/store?category_id=12&search=Light'] as $url) {
+            $this->getJson($url)->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.user_id', 101)->assertJsonCount(2, 'data.0.categories');
+        }
+        $this->getJson('/api/store?category_id=15')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.user_id', 102);
+        $this->getJson('/api/store?category_id=999')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/store?category_id=12&search=Other')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/store?category_id=0')->assertJsonPath('status', false);
+        DB::table('users')->where('id', 101)->update(['active' => 0]);
+        $this->getJson('/api/store?category_id=12')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_guest_store_engagement_has_boolean_false_and_null_rating(): void
     {
         $this->seedReviews();

@@ -251,7 +251,7 @@ class StoresService
         return $store->user_id;
     }
 
-    public function get($latitude = null, $longitude = null, $search = null)
+    public function get($latitude = null, $longitude = null, $search = null, $categoryId = null)
     {
         $viewer = $this->getLoggedInUser();
         $clientId = $viewer && $viewer->role === 'client' && (int) $viewer->active === 1
@@ -266,6 +266,12 @@ class StoresService
         if (!$this->isLoggedInUserAdmin()) {
             $stores->whereHas('user', function ($query) {
                 $query->where('active', 1);
+            });
+        }
+
+        if ($categoryId !== null) {
+            $stores->whereHas('categories', function ($query) use ($categoryId) {
+                $query->where('categories.id', $categoryId);
             });
         }
 

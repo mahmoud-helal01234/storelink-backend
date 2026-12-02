@@ -8,7 +8,7 @@ use App\Http\Requests\Auth\VerifyOTPRequest;
 use App\Http\Requests\Client\StoreRegisterRequest;
 use App\Http\Requests\Store\StoreSocialLoginRequest;
 use App\Http\Requests\Store\UpdateStoreProfileRequest;
-use App\Http\Requests\LocationRequest;
+use App\Http\Requests\Store\StoreListRequest;
 use App\Http\Services\StoresService;
 use App\Http\Traits\FileUploadTrait;
 use App\Http\Traits\ResponsesTrait;
@@ -82,10 +82,10 @@ class StoresController extends Controller
         return $this->apiResponse($CreatedUser, true, __('success.register'));
     }
 
-    public function get(LocationRequest $request)
+    public function get(StoreListRequest $request)
     {
         $location = $request->validated();
-        $store = $this->storesService->get($location['lat'] ?? null, $location['long'] ?? null, $location['search'] ?? null);
+        $store = $this->storesService->get($location['lat'] ?? null, $location['long'] ?? null, $location['search'] ?? null, $location['category_id'] ?? null);
         return $this->apiResponse($store);
     }
 
