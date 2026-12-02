@@ -767,6 +767,38 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseHas('notifications', ['id' => 2, 'read_at' => null]);
     }
 
+    public function test_new_store_ad_is_visible_to_customer_and_disabled_ads_remain_hidden(): void
+    {
+        DB::statement('CREATE TABLE stores_ads (id INTEGER PRIMARY KEY, store_id INTEGER, image TEXT, description_ar TEXT, description_en TEXT, active INTEGER DEFAULT 0, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
+        $original = public_path();
+        $root = sys_get_temp_dir().'/store-ad-test-'.bin2hex(random_bytes(8));
+        $this->app->instance('path.public', $root);
+        try {
+            $this->loginAs(101);
+            $id = $this->post('/api/stores_ads', [
+                'description_en' => 'New ad',
+                'description_ar' => 'إعلان',
+                'image' => \Illuminate\Http\UploadedFile::fake()->image('ad.png', 120, 60),
+            ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('status', true)->json('data.id');
+            $this->assertDatabaseHas('stores_ads', ['id' => $id, 'store_id' => 101, 'active' => 1]);
+            $this->getJson('/api/stores_ads')->assertOk()->assertJsonCount(1, 'data');
+            DB::table('stores_ads')->insert(['id' => 99, 'store_id' => 102, 'active' => 0]);
+            $this->loginAs(201);
+            $this->getJson('/api/stores_ads')->assertOk()->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $id)->assertJsonPath('data.0.store.user_id', 101);
+            DB::table('users')->where('id', 101)->update(['active' => 0]);
+            $this->getJson('/api/stores_ads')->assertOk()->assertJsonCount(0, 'data');
+            DB::table('users')->where('id', 101)->update(['active' => 1]);
+            DB::table('stores_ads')->where('id', $id)->update(['active' => 0]);
+            $this->getJson('/api/stores_ads')->assertOk()->assertJsonCount(0, 'data');
+            DB::table('stores_ads')->where('id', $id)->update(['active' => 1, 'deleted_at' => now()]);
+            $this->getJson('/api/stores_ads')->assertOk()->assertJsonCount(0, 'data');
+        } finally {
+            $this->app->instance('path.public', $original);
+            \Illuminate\Support\Facades\File::deleteDirectory($root);
+        }
+    }
+
     public function test_store_ad_update_cannot_modify_another_stores_ad(): void
     {
         DB::statement('CREATE TABLE stores_ads (id INTEGER PRIMARY KEY, store_id INTEGER, image TEXT, description_ar TEXT, description_en TEXT, active INTEGER, created_at TEXT, updated_at TEXT, deleted_at TEXT)');

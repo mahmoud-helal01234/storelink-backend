@@ -63,6 +63,8 @@ class StoresAdsService
                 throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_authorized')));
             }
 
+            // Store-created ads are published immediately; admins can still disable them.
+            $storeAd['active'] = 1;
             return StoreAd::create($storeAd)->fresh();
         try {
             
