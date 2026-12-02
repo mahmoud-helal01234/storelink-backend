@@ -52,6 +52,11 @@ class Store extends Model
         return $this->belongsTo(User::class, 'user_id', 'id');
     }
 
+    public function categories()
+    {
+        return $this->belongsToMany(Category::class, 'store_category', 'store_id', 'category_id');
+    }
+
     public function branches()
     {
         return $this->hasMany(StoreBranch::class, 'store_id', 'user_id');
