@@ -347,6 +347,42 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => 201, 'one_signal_device_id' => null]);
     }
 
+    public function test_store_category_assignment_is_additive_and_visible_in_customer_surfaces(): void
+    {
+        DB::table('categories')->insert([
+            ['id' => 12, 'name_en' => 'Groceries', 'name_ar' => 'بقالة'],
+            ['id' => 15, 'name_en' => 'Clothing', 'name_ar' => 'ملابس'],
+            ['id' => 16, 'name_en' => 'Bakery', 'name_ar' => 'مخبوزات'],
+        ]);
+        $this->loginAs(101);
+        foreach ([12, 15, 12] as $id) {
+            $this->postJson('/api/category/store/add', ['category_id' => $id])
+                ->assertOk()->assertJsonPath('status', true);
+        }
+        $this->assertDatabaseCount('store_category', 2);
+        $this->getJson('/api/category/store/notAssigned')->assertOk()
+            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 16);
+        $this->postJson('/api/category/store/add', ['category_id' => [12, 15]])
+            ->assertJsonPath('status', false);
+        $this->postJson('/api/store/updateProfile', ['category_id' => 16])
+            ->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseCount('store_category', 3);
+        $this->postJson('/api/store/me')->assertOk()->assertJsonCount(3, 'data.store.categories');
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        $this->loginAs(201);
+        $this->getJson('/api/client/following')->assertOk()
+            ->assertJsonCount(3, 'data.0.store.categories');
+        foreach ([12, 15, 16] as $id) {
+            $this->getJson('/api/store?category_id='.$id)->assertOk()
+                ->assertJsonCount(1, 'data')->assertJsonPath('data.0.user_id', 101)
+                ->assertJsonCount(3, 'data.0.categories');
+        }
+        $this->postJson('/api/category/store/add', ['category_id' => 12])->assertForbidden();
+        $this->loginAs(102);
+        $this->getJson('/api/category/store/notAssigned')->assertOk()->assertJsonCount(3, 'data');
+        $this->assertDatabaseCount('store_category', 3);
+    }
+
     public function test_customer_store_lists_include_categories_and_filter_by_membership(): void
     {
         DB::table('categories')->insert([

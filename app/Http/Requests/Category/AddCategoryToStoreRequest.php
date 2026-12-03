@@ -30,7 +30,7 @@ class AddCategoryToStoreRequest extends FormRequest
     {
 
         return [
-            'category_id'  => 'required|exists:categories,id',
+            'category_id'  => 'required|integer|exists:categories,id',
         ];
     }
     public function messages(): array

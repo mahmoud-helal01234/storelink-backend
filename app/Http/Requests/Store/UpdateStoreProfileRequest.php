@@ -54,6 +54,7 @@ class UpdateStoreProfileRequest extends FormRequest
         $required = (int) $this->getLoggedInUser()->is_profile_completed === 1 ? 'sometimes|required' : 'required';
 
         return [
+            'category_id'           => 'sometimes|required|integer|exists:categories,id',
             'password'              => 'sometimes|string|min:6',
             'current_password'      => 'required_with:password|string',
             'lat'                   => $required . '|numeric|between:-90,90',

@@ -47,7 +47,7 @@ class StoreEngagementService
     {
         $user = $this->requireClient();
         $following = StoreFollower::with(['store' => function ($query) use ($user) {
-            $query->with(['branches', 'interiorImages'])->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating')
+            $query->with(['branches', 'interiorImages', 'categories'])->withCount(['followers', 'reviews'])->withAvg('reviews', 'rating')
                 ->withClientEngagement((int) $user->id);
         }])
             ->where('client_id', $user->id)

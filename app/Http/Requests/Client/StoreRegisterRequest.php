@@ -51,6 +51,7 @@ class StoreRegisterRequest extends FormRequest
                     }
                 },
             ],
+            'category_id'           => 'sometimes|required|integer|exists:categories,id',
             'password'              => 'required|string|min:6',
             'lat'                   => 'required|numeric',
             'long'                  => 'required|numeric',

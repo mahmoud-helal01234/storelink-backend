@@ -81,7 +81,7 @@ class StoresService
                 $store->update($newStore);
             }
             if (isset($request['category_id'])) {
-                $store->categories()->sync([$request['category_id']]);
+                $store->categories()->syncWithoutDetaching([$request['category_id']]);
             }
         });
         if (isset($request['interior_images'])) {
@@ -184,6 +184,9 @@ class StoresService
 
         $store['user_id'] = $user->id;
         $createdStore = Store::create($store);
+        if (isset($request['category_id'])) {
+            $createdStore->categories()->syncWithoutDetaching([$request['category_id']]);
+        }
         if (isset($request['interior_images'])) {
             $this->replaceInteriorImages($createdStore->user_id, $request['interior_images']);
         }
