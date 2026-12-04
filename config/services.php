@@ -19,6 +19,7 @@ return [
     */
 
     'google' => [
+        'mobile_web_client_id' => env('GOOGLE_MOBILE_WEB_CLIENT_ID', '875564294273-7fu09me173puo32toi8esclnuk8sqvjt.apps.googleusercontent.com'),
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         // 'redirect' => env('GOOGLE_REDIRECT'),

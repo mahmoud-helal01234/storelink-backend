@@ -427,7 +427,9 @@ class StoresService
     public function socialLogin($data)
     {
 
-        $providerUser = Socialite::driver($data['provider'])->stateless()->userFromToken($data['access_token']);
+        $providerUser = $data['provider'] === 'google'
+            ? app(GoogleMobileIdentity::class)->verify($data['access_token'])
+            : Socialite::driver($data['provider'])->stateless()->userFromToken($data['access_token']);
         if ($data['provider'] === 'facebook') {
             return (new FacebookLoginService())->login($providerUser, 'store');
         }

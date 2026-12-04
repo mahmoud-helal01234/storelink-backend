@@ -46,3 +46,5 @@ jobs:
       - run: vendor/bin/phpunit tests/Unit/StoreWorkingHoursTest.php
       - run: vendor/bin/phpunit tests/Feature/PasswordRecoveryTest.php
       - run: vendor/bin/phpunit tests/Feature/OfferImageUploadTest.php
+
+      - run: vendor/bin/phpunit tests/Feature/GoogleMobileIdentityTest.php

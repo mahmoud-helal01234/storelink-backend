@@ -1,0 +1,56 @@
+<?php
+
+namespace App\Http\Services;
+
+use App\Http\Traits\ResponsesTrait;
+use Firebase\JWT\JWK;
+use Firebase\JWT\JWT;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Support\Facades\Http;
+use Laravel\Socialite\Two\User;
+
+class GoogleMobileIdentity
+{
+    use ResponsesTrait;
+
+    public function verify($token): User
+    {
+        $audience = config('services.google.mobile_web_client_id');
+        if (!is_string($token) || strlen($token) > 16384 || substr_count($token, '.') !== 2
+            || !is_string($audience) || $audience === '') {
+            $this->reject();
+        }
+
+        try {
+            $keys = Http::acceptJson()->connectTimeout(3)->timeout(8)
+                ->get('https://www.googleapis.com/oauth2/v3/certs')->throw()->json();
+            // Only accept Google's asymmetric signing keys.
+            $keys['keys'] = array_values(array_filter($keys['keys'], static fn ($key) =>
+                ($key['kty'] ?? null) === 'RSA' && ($key['alg'] ?? null) === 'RS256'));
+            $claims = (array) JWT::decode($token, JWK::parseKeySet($keys));
+        } catch (\Throwable $e) {
+            // Never return or log tokens or raw upstream errors.
+            $this->reject();
+        }
+
+        if (!in_array($claims['iss'] ?? null, ['https://accounts.google.com', 'accounts.google.com'], true)
+            || ($claims['aud'] ?? null) !== $audience
+            || !is_int($claims['exp'] ?? null) || $claims['exp'] <= time()
+            || ($claims['email_verified'] ?? null) !== true
+            || !is_string($claims['sub'] ?? null) || trim($claims['sub']) === ''
+            || !is_string($claims['email'] ?? null) || !filter_var($claims['email'], FILTER_VALIDATE_EMAIL)) {
+            $this->reject();
+        }
+
+        return (new User())->setRaw($claims)->map([
+            'id' => $claims['sub'],
+            'email' => $claims['email'],
+            'name' => is_string($claims['name'] ?? null) ? $claims['name'] : null,
+        ]);
+    }
+
+    private function reject(): never
+    {
+        throw new HttpResponseException($this->apiResponse(null, false, __('auth.failed'), 422));
+    }
+}
