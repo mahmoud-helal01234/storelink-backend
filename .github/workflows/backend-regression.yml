@@ -50,3 +50,5 @@ jobs:
       - run: vendor/bin/phpunit tests/Feature/GoogleMobileIdentityTest.php
 
       - run: vendor/bin/phpunit tests/Feature/FacebookMobileIdentityTest.php
+
+      - run: vendor/bin/phpunit tests/Feature/NotificationDeliveryTest.php

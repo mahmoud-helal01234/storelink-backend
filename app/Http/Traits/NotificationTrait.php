@@ -6,15 +6,12 @@ trait NotificationTrait
 {
 
       function sendNotification($data_send=array(),$users=array(),$app = "client"){
-        if ($app == "store") { 
-            $appId = env('STORE_OS_APP_ID');
-            $token = env('STORE_OS_TOKEN');
-        } elseif ($app == "client") { 
-            $appId = env('CLIENT_OS_APP_ID');
-            $token = env('CLIENT_OS_TOKEN');
-        } else { 
-            return response()->json([ 'error' => 'Invalid app type' ], 400); 
+        if (!in_array($app, ['client', 'store'], true)) {
+            throw new \InvalidArgumentException('Invalid notification app type.');
         }
+        // Read cached Laravel config, not env() at request time.
+        $appId = config('notification_delivery.'.$app.'.app_id');
+        $token = config('notification_delivery.'.$app.'.token');
         if (!$appId || !$token) {
             throw new \RuntimeException('OneSignal credentials are missing for the '.$app.' app.');
         }
@@ -38,7 +35,6 @@ trait NotificationTrait
             'isAndroid' => true,
             'isIos' => true,
             'content_available' => true,
-            'small_icon'    => 'ic_launcher-web',
             //'large_icon' =>"ic_launcher_round.png",
             'contents' => $content,
             'headings'=> $headings
@@ -62,7 +58,6 @@ trait NotificationTrait
             \Illuminate\Support\Facades\Log::error('OneSignal rejected notification', [
                 'app' => $app,
                 'status' => $response->status(),
-                'errors' => $result['errors'] ?? null,
             ]);
             throw new \RuntimeException('OneSignal did not accept the notification.');
         }
