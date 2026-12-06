@@ -1,0 +1,64 @@
+name: Social login production diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/social-login-production-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      PHP_BIN: ${{ secrets.PHP_BIN }}
+    steps:
+      - name: Check provider configuration without logging credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          printf -v php_arg '%q' "$PHP_BIN"
+          ssh -F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 "$SSH_HOST" "cd \"\$HOME/backend.shopround.net\" && $php_arg" > "$tmp/out" 2>"$tmp/err" <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          echo 'GOOGLE_AUDIENCE='.(config('services.google.mobile_web_client_id') === '875564294273-7fu09me173puo32toi8esclnuk8sqvjt.apps.googleusercontent.com' ? 'MATCH' : 'MISMATCH').PHP_EOL;
+          try {
+              $keys = Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(8)->get('https://www.googleapis.com/oauth2/v3/certs');
+              echo 'GOOGLE_KEYS='.($keys->successful() && count($keys->json('keys', [])) > 0 ? 'REACHABLE' : 'FAILED').PHP_EOL;
+          } catch (Throwable $e) {
+              echo 'GOOGLE_KEYS=FAILED'.PHP_EOL;
+          }
+          $id = (string) config('services.facebook.mobile_app_id');
+          $secret = config('services.facebook.client_secret');
+          echo 'FACEBOOK_APP_ID='.($id === '1224400833044331' ? 'MATCH' : 'MISMATCH').PHP_EOL;
+          if (!is_string($secret) || $secret === '') {
+              echo 'FACEBOOK_APP_CREDENTIAL=MISSING'.PHP_EOL;
+          } else {
+              try {
+                  $response = Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(8)
+                      ->get('https://graph.facebook.com/oauth/access_token', [
+                          'client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials',
+                      ]);
+                  echo 'FACEBOOK_APP_CREDENTIAL='.($response->successful() && is_string($response->json('access_token')) ? 'VALID' : 'REJECTED').PHP_EOL;
+              } catch (Throwable $e) {
+                  echo 'FACEBOOK_APP_CREDENTIAL=UNREACHABLE'.PHP_EOL;
+              }
+          }
+          echo 'CHECK=complete'.PHP_EOL;
+          PHP
+          grep -E '^(GOOGLE_AUDIENCE=(MATCH|MISMATCH)|GOOGLE_KEYS=(REACHABLE|FAILED)|FACEBOOK_APP_ID=(MATCH|MISMATCH)|FACEBOOK_APP_CREDENTIAL=(VALID|MISSING|REJECTED|UNREACHABLE)|CHECK=complete)$' "$tmp/out"
+          grep -Fxq CHECK=complete "$tmp/out"
