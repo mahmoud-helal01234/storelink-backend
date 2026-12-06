@@ -40,7 +40,7 @@ class StoreReviewsTest extends TestCase
         (require database_path('migrations/2026_11_30_000001_add_quantities_to_store_offers.php'))->up();
         $db->statement('CREATE TABLE store_offer_branches (store_offer_id INTEGER, store_branch_id INTEGER, PRIMARY KEY(store_offer_id, store_branch_id), FOREIGN KEY(store_offer_id) REFERENCES store_offers(id) ON DELETE CASCADE, FOREIGN KEY(store_branch_id) REFERENCES store_branches(id) ON DELETE CASCADE)');
         $db->statement('CREATE TABLE store_offer_interactions (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_offer_id, visitor_id, event))');
-        $db->statement('CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, title_en TEXT, title_ar TEXT, body_en TEXT, body_ar TEXT, read_at TEXT, created_at TEXT, updated_at TEXT)');
+        $db->statement('CREATE TABLE notifications (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, title_en TEXT, title_ar TEXT, body_en TEXT, body_ar TEXT, read_at TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
         $db->statement('CREATE TABLE store_offer_notification_recipients (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, sent_at TEXT, UNIQUE(store_offer_id, client_id))');
         $db->statement('CREATE TABLE store_activity_events (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE week_days (id INTEGER PRIMARY KEY, name_en TEXT, name_ar TEXT)');
@@ -958,7 +958,6 @@ class StoreReviewsTest extends TestCase
 
     public function test_notification_operations_are_scoped_and_read_is_idempotent(): void
     {
-        DB::statement('CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id INTEGER, title_ar TEXT, title_en TEXT, body_ar TEXT, body_en TEXT, read_at TEXT, created_at TEXT, updated_at TEXT, deleted_at TEXT)');
         DB::table('notifications')->insert([
             ['id' => 1, 'user_id' => 201, 'title_en' => 'First'],
             ['id' => 2, 'user_id' => 202, 'title_en' => 'Private'],
