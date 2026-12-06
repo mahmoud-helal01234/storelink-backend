@@ -48,3 +48,5 @@ jobs:
       - run: vendor/bin/phpunit tests/Feature/OfferImageUploadTest.php
 
       - run: vendor/bin/phpunit tests/Feature/GoogleMobileIdentityTest.php
+
+      - run: vendor/bin/phpunit tests/Feature/FacebookMobileIdentityTest.php

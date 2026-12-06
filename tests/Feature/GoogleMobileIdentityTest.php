@@ -6,6 +6,8 @@ use App\Http\Services\GoogleMobileIdentity;
 use Firebase\JWT\JWT;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
 
 class GoogleMobileIdentityTest extends TestCase
@@ -39,6 +41,32 @@ class GoogleMobileIdentityTest extends TestCase
         $identity = app(GoogleMobileIdentity::class)->verify($this->token());
         $this->assertSame('synthetic-google-id', $identity->getId());
         $this->assertSame('qa@example.com', $identity->getEmail());
+    }
+
+    public function test_google_creates_and_reuses_accounts_for_both_roles(): void
+    {
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:',
+            'database.connections.sqlite.url' => null, 'cache.default' => 'array',
+            'jwt.secret' => bin2hex(random_bytes(32))]);
+        DB::purge('sqlite');
+        Auth::forgetGuards();
+        DB::statement('CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT UNIQUE, role TEXT, active INTEGER, is_verified INTEGER, is_social INTEGER, is_profile_completed INTEGER, auth_session_version TEXT, created_at TEXT, updated_at TEXT)');
+        DB::statement('CREATE TABLE clients (user_id INTEGER PRIMARY KEY, name TEXT)');
+        DB::statement('CREATE TABLE stores (user_id INTEGER PRIMARY KEY, created_at TEXT, updated_at TEXT)');
+        foreach (['client', 'store'] as $role) {
+            $email = $role.'@example.com';
+            $token = $this->token(['email' => $email, 'sub' => $role.'-synthetic']);
+            $first = $this->postJson('/api/'.$role.'/social_login', ['provider' => 'google', 'access_token' => $token])
+                ->assertOk()->assertJsonPath('status', true)->assertJsonPath('data.role', $role)
+                ->assertJsonPath('data.is_profile_completed', 0)->assertJsonPath('data.is_verified', 1);
+            $this->assertNotEmpty($first->json('data.token'));
+            Auth::forgetGuards();
+            $this->postJson('/api/'.$role.'/social_login', ['provider' => 'google', 'access_token' => $token])
+                ->assertOk()->assertJsonPath('data.id', $first->json('data.id'));
+            $this->assertDatabaseHas($role === 'client' ? 'clients' : 'stores', ['user_id' => $first->json('data.id')]);
+            Auth::forgetGuards();
+        }
+        $this->assertDatabaseCount('users', 2);
     }
 
     public function test_invalid_claims_are_rejected(): void

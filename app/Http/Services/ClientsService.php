@@ -312,9 +312,11 @@ class ClientsService
         
         Log::info("start social login");
 
-        $providerUser = $data['provider'] === 'google'
-            ? app(GoogleMobileIdentity::class)->verify($data['access_token'])
-            : Socialite::driver($data['provider'])->stateless()->userFromToken($data['access_token']);
+        $providerUser = match ($data['provider']) {
+            'google' => app(GoogleMobileIdentity::class)->verify($data['access_token']),
+            'facebook' => app(FacebookMobileIdentity::class)->verify($data['access_token']),
+            default => Socialite::driver($data['provider'])->stateless()->userFromToken($data['access_token']),
+        };
         if ($data['provider'] === 'facebook') {
             return (new FacebookLoginService())->login($providerUser, 'client');
         }
@@ -357,6 +359,9 @@ class ClientsService
         } else {
             // login the user
             $user->is_verified = 1;
+            if ($data['provider'] === 'google' && $user->isDirty('is_verified')) {
+                $user->save();
+            }
             $token = Auth::guard('authenticate')->login($user);
 
             $user->token = $token;

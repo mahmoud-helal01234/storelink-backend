@@ -26,6 +26,7 @@ return [
         'redirect' => null
     ],
     'facebook' => [
+        'mobile_app_id' => env('FACEBOOK_MOBILE_APP_ID', '1224400833044331'),
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
         //'redirect' => env('FACEBOOK_REDIRECT_URI'),
