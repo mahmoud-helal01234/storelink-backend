@@ -43,7 +43,7 @@ class StoreReviewsTest extends TestCase
         $db->statement('CREATE TABLE store_offer_notification_recipients (id INTEGER PRIMARY KEY, store_offer_id INTEGER, client_id INTEGER, sent_at TEXT, UNIQUE(store_offer_id, client_id))');
         $db->statement('CREATE TABLE store_activity_events (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, visitor_id TEXT, event TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE week_days (id INTEGER PRIMARY KEY, name_en TEXT, name_ar TEXT)');
-        $db->statement('CREATE TABLE store_working_hours (id INTEGER PRIMARY KEY, store_id INTEGER, week_day_id INTEGER, "from" TEXT, "to" TEXT, full_day INTEGER)');
+        $db->statement('CREATE TABLE store_working_hours (id INTEGER PRIMARY KEY, store_id INTEGER, week_day_id INTEGER, "from" TEXT, "to" TEXT, full_day INTEGER, created_at TEXT, updated_at TEXT)');
 
         foreach ([101 => 'store', 102 => 'store', 201 => 'client', 202 => 'client'] as $id => $role) {
             $db->table('users')->insert(['id' => $id, 'role' => $role, 'active' => 1, 'is_profile_completed' => 1]);
@@ -66,6 +66,45 @@ class StoreReviewsTest extends TestCase
     private function loginAs(int $id): void
     {
         $this->actingAs(User::findOrFail($id), 'authenticate');
+    }
+
+    public function test_working_hours_accept_all_am_pm_combinations_including_overnight(): void
+    {
+        foreach (range(1, 7) as $id) {
+            DB::table('week_days')->insert(['id' => $id, 'name_en' => 'Day '.$id, 'name_ar' => 'Day '.$id]);
+        }
+        DB::table('store_working_hours')->insert([
+            'store_id' => 102, 'week_day_id' => 1, 'from' => '08:00', 'to' => '09:00', 'full_day' => 0,
+        ]);
+        DB::connection()->getPdo()->sqliteCreateFunction('FIELD', static function ($value, ...$order) {
+            $index = array_search($value, $order);
+            return $index === false ? 0 : $index + 1;
+        }, -1);
+        $this->loginAs(101);
+        $hours = [
+            ['week_day_id' => 1, 'from' => '06:00', 'to' => '11:00', 'full_day' => false], // AM-AM
+            ['week_day_id' => 2, 'from' => '09:00', 'to' => '17:00', 'full_day' => false], // AM-PM
+            ['week_day_id' => 3, 'from' => '20:00', 'to' => '02:00', 'full_day' => false], // PM-AM
+            ['week_day_id' => 4, 'from' => '14:00', 'to' => '22:00', 'full_day' => false], // PM-PM
+            ['week_day_id' => 5, 'from' => '10:00', 'to' => '02:00', 'full_day' => false], // next-day AM
+            ['week_day_id' => 6, 'from' => '23:00', 'to' => '13:00', 'full_day' => false], // next-day PM
+            ['week_day_id' => 7, 'from' => null, 'to' => null, 'full_day' => true],
+        ];
+        $this->postJson('/api/store/working_hours/update', $hours)->assertOk()->assertJsonPath('status', true);
+        $saved = collect($this->getJson('/api/store/working_hours/0')->assertOk()->json('data'))->keyBy('id');
+        foreach ($hours as $row) {
+            $this->assertDatabaseHas('store_working_hours', array_merge($row, ['store_id' => 101, 'full_day' => (int) $row['full_day']]));
+            $this->assertSame($row['from'], $saved[$row['week_day_id']]['from']);
+            $this->assertSame($row['to'], $saved[$row['week_day_id']]['to']);
+        }
+        $this->assertDatabaseHas('store_working_hours', ['store_id' => 102, 'from' => '08:00', 'to' => '09:00']);
+        foreach ([['from' => '25:00', 'to' => '02:00'], ['from' => '09:00', 'to' => '09:00'], ['from' => '20:00', 'to' => '25:00']] as $invalid) {
+            $this->postJson('/api/store/working_hours/update', [array_merge(['week_day_id' => 1, 'full_day' => false], $invalid)])
+                ->assertJsonPath('status', false);
+        }
+        $this->assertSame(7, DB::table('store_working_hours')->where('store_id', 101)->count());
+        $this->loginAs(201);
+        $this->postJson('/api/store/working_hours/update', $hours)->assertForbidden();
     }
 
     private function seedReviews(): void

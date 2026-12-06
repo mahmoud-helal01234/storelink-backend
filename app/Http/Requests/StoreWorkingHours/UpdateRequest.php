@@ -29,7 +29,9 @@ class UpdateRequest extends FormRequest
         return [
             '*.week_day_id' => 'required|exists:week_days,id',
             '*.from' => 'date_format:H:i|sometimes|nullable',
-            '*.to' => 'date_format:H:i|after:*.from|sometimes|nullable',
+            // A closing time earlier than opening is on the following day.
+            // Identical times remain invalid; full_day is the existing 24-hour option.
+            '*.to' => 'date_format:H:i|different:*.from|sometimes|nullable',
             '*.full_day' => 'boolean',
         ];
     }
