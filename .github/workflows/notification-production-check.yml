@@ -1,0 +1,62 @@
+name: Notification production diagnostic
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/notification-production-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      SSH_HOST: ${{ secrets.SSH_HOST }}
+      SSH_PORT: ${{ secrets.SSH_PORT }}
+      SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
+      SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+      SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+      PHP_BIN: ${{ secrets.PHP_BIN }}
+    steps:
+      - name: Check notification credentials and schema without logging secrets
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp="$(mktemp -d)"
+          trap 'rm -rf -- "$tmp"' EXIT
+          printf '%s\n' "$SSH_PRIVATE_KEY" | tr -d '\r' > "$tmp/key"
+          printf '%s\n' "$SSH_KNOWN_HOSTS" | tr -d '\r' > "$tmp/known_hosts"
+          unset SSH_PRIVATE_KEY SSH_KNOWN_HOSTS
+          printf -v php_arg '%q' "$PHP_BIN"
+          ssh -F /dev/null -T -i "$tmp/key" -p "$SSH_PORT" -l "$SSH_USERNAME" -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$tmp/known_hosts" -o GlobalKnownHostsFile=/dev/null -o ForwardAgent=no -o ClearAllForwardings=yes -o ConnectTimeout=15 "$SSH_HOST" "cd \"\$HOME/backend.shopround.net\" && $php_arg" > "$tmp/out" 2>"$tmp/err" <<'PHP'
+          <?php
+          require 'vendor/autoload.php';
+          $app = require 'bootstrap/app.php';
+          $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+          $env = Dotenv\Dotenv::createImmutable(getcwd())->safeLoad();
+          foreach (['client' => 'ea4bce55-f061-4ff7-8d83-467971e3eab7', 'store' => 'e6170f68-efb3-4cd6-a0ec-7edf5318c76f'] as $role => $expected) {
+              $prefix = strtoupper($role);
+              $id = $env[$prefix.'_OS_APP_ID'] ?? env($prefix.'_OS_APP_ID');
+              $key = $env[$prefix.'_OS_TOKEN'] ?? env($prefix.'_OS_TOKEN');
+              echo $prefix.'_ENV_ID='.($id === $expected ? 'MATCH' : ($id ? 'MISMATCH' : 'MISSING')).PHP_EOL;
+              echo $prefix.'_ENV_KEY='.($key ? 'PRESENT' : 'MISSING').PHP_EOL;
+              echo $prefix.'_CONFIG_KEY='.(config('services.onesignal.'.$role.'.token') ? 'PRESENT' : 'MISSING').PHP_EOL;
+              if ($key && $id === $expected) {
+                  try {
+                      $response = Illuminate\Support\Facades\Http::withHeaders(['Authorization' => 'Key '.$key])->connectTimeout(4)->timeout(8)->get('https://api.onesignal.com/apps/'.$id);
+                      echo $prefix.'_PROVIDER_HTTP='.$response->status().PHP_EOL;
+                  } catch (Throwable $e) { echo $prefix.'_PROVIDER_HTTP=FAILED'.PHP_EOL; }
+              }
+          }
+          foreach (Illuminate\Support\Facades\DB::select('SHOW COLUMNS FROM notifications') as $column) {
+              if (in_array($column->Field, ['order_id','action','action_data','title_en','body_en','read_at'], true)) {
+                  echo 'SCHEMA_'.$column->Field.'='.$column->Type.':'.$column->Null.PHP_EOL;
+              }
+          }
+          echo 'CHECK=complete'.PHP_EOL;
+          PHP
+          grep -E '^((CLIENT|STORE)_(ENV_ID|ENV_KEY|CONFIG_KEY|PROVIDER_HTTP)=[A-Z0-9]+|SCHEMA_[a-z_]+=[a-zA-Z0-9(),:\x27 ]+|CHECK=complete) "$tmp/out"
+ "$tmp/out"
+          grep -Fxq CHECK=complete "$tmp/out"
