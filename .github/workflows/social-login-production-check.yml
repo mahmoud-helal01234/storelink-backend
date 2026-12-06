@@ -43,6 +43,9 @@ jobs:
               echo 'GOOGLE_KEYS=FAILED'.PHP_EOL;
           }
           $id = (string) config('services.facebook.mobile_app_id');
+          echo 'GOOGLE_AUDIENCE_PRESENT='.(config('services.google.mobile_web_client_id') ? 'YES' : 'NO').PHP_EOL;
+          echo 'FACEBOOK_APP_ID_PRESENT='.($id !== '' ? 'YES' : 'NO').PHP_EOL;
+          echo 'FACEBOOK_LEGACY_ID_MATCH='.((string) config('services.facebook.client_id') === '1224400833044331' ? 'YES' : 'NO').PHP_EOL;
           $secret = config('services.facebook.client_secret');
           echo 'FACEBOOK_APP_ID='.($id === '1224400833044331' ? 'MATCH' : 'MISMATCH').PHP_EOL;
           if (!is_string($secret) || $secret === '') {
@@ -51,7 +54,7 @@ jobs:
               try {
                   $response = Illuminate\Support\Facades\Http::connectTimeout(3)->timeout(8)
                       ->get('https://graph.facebook.com/oauth/access_token', [
-                          'client_id' => $id, 'client_secret' => $secret, 'grant_type' => 'client_credentials',
+                          'client_id' => '1224400833044331', 'client_secret' => $secret, 'grant_type' => 'client_credentials',
                       ]);
                   echo 'FACEBOOK_APP_CREDENTIAL='.($response->successful() && is_string($response->json('access_token')) ? 'VALID' : 'REJECTED').PHP_EOL;
               } catch (Throwable $e) {
@@ -60,5 +63,5 @@ jobs:
           }
           echo 'CHECK=complete'.PHP_EOL;
           PHP
-          grep -E '^(GOOGLE_AUDIENCE=(MATCH|MISMATCH)|GOOGLE_KEYS=(REACHABLE|FAILED)|FACEBOOK_APP_ID=(MATCH|MISMATCH)|FACEBOOK_APP_CREDENTIAL=(VALID|MISSING|REJECTED|UNREACHABLE)|CHECK=complete)$' "$tmp/out"
+          grep -E '^(GOOGLE_AUDIENCE=(MATCH|MISMATCH)|GOOGLE_KEYS=(REACHABLE|FAILED)|FACEBOOK_APP_ID=(MATCH|MISMATCH)|FACEBOOK_APP_CREDENTIAL=(VALID|MISSING|REJECTED|UNREACHABLE)|GOOGLE_AUDIENCE_PRESENT=(YES|NO)|FACEBOOK_APP_ID_PRESENT=(YES|NO)|FACEBOOK_LEGACY_ID_MATCH=(YES|NO)|CHECK=complete)$' "$tmp/out"
           grep -Fxq CHECK=complete "$tmp/out"
