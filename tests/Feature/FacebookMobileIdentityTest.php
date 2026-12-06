@@ -68,6 +68,14 @@ class FacebookMobileIdentityTest extends TestCase
         $this->assertDatabaseCount('users', 0);
     }
 
+    public function test_legacy_server_config_uses_the_mobile_app_id(): void
+    {
+        config(['services.facebook.mobile_app_id' => null]);
+        $this->provider(['app_id' => \App\Http\Services\FacebookMobileIdentity::MOBILE_APP_ID]);
+        $this->postJson('/api/client/social_login', ['provider' => 'facebook', 'access_token' => 'synthetic-token'])
+            ->assertOk()->assertJsonPath('status', true);
+    }
+
     public function test_missing_configuration_returns_controlled_error(): void
     {
         config(['services.facebook.client_secret' => null]);

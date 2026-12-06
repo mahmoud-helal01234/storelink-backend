@@ -11,12 +11,19 @@ class FacebookMobileIdentity
 {
     use ResponsesTrait;
 
+    public const MOBILE_APP_ID = '1224400833044331';
+
+    public static function appId(): string
+    {
+        return (string) (config('services.facebook.mobile_app_id') ?: self::MOBILE_APP_ID);
+    }
+
     public function verify($token): User
     {
         if (!is_string($token) || trim($token) === '' || strlen($token) > 16384) {
             $this->reject();
         }
-        $appId = (string) config('services.facebook.mobile_app_id');
+        $appId = self::appId();
         $secret = config('services.facebook.client_secret');
         if ($appId === '' || !is_string($secret) || $secret === '') {
             $this->unavailable();

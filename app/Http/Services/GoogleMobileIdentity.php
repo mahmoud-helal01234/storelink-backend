@@ -13,9 +13,18 @@ class GoogleMobileIdentity
 {
     use ResponsesTrait;
 
+    // Production preserves its older local config files; the mobile audience
+    // must still match the public OAuth web client used by both apps.
+    public const WEB_CLIENT_ID = '875564294273-7fu09me173puo32toi8esclnuk8sqvjt.apps.googleusercontent.com';
+
+    public static function audience(): string
+    {
+        return (string) (config('services.google.mobile_web_client_id') ?: self::WEB_CLIENT_ID);
+    }
+
     public function verify($token): User
     {
-        $audience = config('services.google.mobile_web_client_id');
+        $audience = self::audience();
         if (!is_string($token) || strlen($token) > 16384 || substr_count($token, '.') !== 2
             || !is_string($audience) || $audience === '') {
             $this->reject();

@@ -36,6 +36,13 @@ class GoogleMobileIdentityTest extends TestCase
         return JWT::encode(array_replace($this->claims, $overrides), $this->privateKey, 'RS256', 'test-key');
     }
 
+    public function test_legacy_server_config_still_accepts_the_mobile_audience(): void
+    {
+        config(['services.google.mobile_web_client_id' => null]);
+        $identity = app(GoogleMobileIdentity::class)->verify($this->token(['aud' => GoogleMobileIdentity::WEB_CLIENT_ID]));
+        $this->assertSame('qa@example.com', $identity->getEmail());
+    }
+
     public function test_valid_signed_google_identity(): void
     {
         $identity = app(GoogleMobileIdentity::class)->verify($this->token());
