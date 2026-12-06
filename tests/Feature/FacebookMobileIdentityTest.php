@@ -25,6 +25,8 @@ class FacebookMobileIdentityTest extends TestCase
 
     private function provider(array $claims = [], array $profile = ['id' => 'qa-facebook-id', 'name' => 'QA']): void
     {
+        // Each scenario must replace, not append to, previous fake responses.
+        Http::swap(new \Illuminate\Http\Client\Factory());
         Http::fake([
             'https://graph.facebook.com/debug_token*' => Http::response(['data' => array_replace([
                 'is_valid' => true, 'app_id' => 'expected-app', 'type' => 'USER', 'user_id' => 'qa-facebook-id',
