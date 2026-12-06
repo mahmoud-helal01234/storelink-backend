@@ -145,6 +145,7 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
             Route::post('store/me', 'StoresController@me');
             Route::get('category/store/notAssigned', 'CategoriesController@getCategoriesNotAssignedToStore');
             Route::post('category/store/add', 'CategoriesController@addCategoryToMyStore');
+            Route::post('category/store/update', 'CategoriesController@updateMyStoreCategories');
             Route::delete('category/{categoryId}/store', 'CategoriesController@deleteCategoryFromMyStore');
             Route::post('store/gallery', 'StoreGalleryController@update');
             Route::get('store/branches', 'StoreBranchesController@getMine');

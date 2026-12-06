@@ -4,6 +4,7 @@ namespace App\Http\Services;
 
 use Exception;
 use App\Models\Category;
+use App\Models\Store;
 use Illuminate\Support\Facades\DB;
 use App\Http\Traits\ResponsesTrait;
 use Illuminate\Support\Facades\Log;
@@ -82,6 +83,18 @@ class CategoriesService
 
             throw new HttpResponseException($this->apiResponse(status: false));;
         }
+    }
+
+    // Replace the current store's assignments atomically, without changing the catalog.
+    public function updateMyStoreCategories(array $categoryIds)
+    {
+        $storeId = $this->getLoggedInUserStoreId();
+
+        return DB::transaction(function () use ($storeId, $categoryIds) {
+            $store = Store::query()->whereKey($storeId)->lockForUpdate()->firstOrFail();
+            $store->categories()->sync($categoryIds);
+            return $store->categories()->orderBy('categories.id')->get();
+        });
     }
 
     public function deleteCategoryFromMyStore($categoryId)

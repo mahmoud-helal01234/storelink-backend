@@ -422,6 +422,53 @@ class StoreReviewsTest extends TestCase
         $this->assertDatabaseCount('store_category', 3);
     }
 
+    public function test_store_category_update_replaces_only_own_assignments_and_updates_customer_filters(): void
+    {
+        DB::table('categories')->insert([
+            ['id' => 12, 'name_en' => 'Groceries', 'name_ar' => 'Groceries'],
+            ['id' => 15, 'name_en' => 'Clothing', 'name_ar' => 'Clothing'],
+            ['id' => 16, 'name_en' => 'Bakery', 'name_ar' => 'Bakery'],
+        ]);
+        DB::table('store_category')->insert([
+            ['store_id' => 101, 'category_id' => 12],
+            ['store_id' => 101, 'category_id' => 15],
+            ['store_id' => 102, 'category_id' => 12],
+        ]);
+        $this->loginAs(101);
+        foreach ([[], ['category_ids' => null], ['category_ids' => '12'],
+            ['category_ids' => [12, 999]], ['category_ids' => [12, 12]],
+            ['category_ids' => ['bad']], ['category_ids' => ['invalid' => 12]]] as $invalid) {
+            $this->postJson('/api/category/store/update', $invalid)->assertStatus(422)->assertJsonPath('status', false);
+            $this->assertSame([12, 15], DB::table('store_category')->where('store_id', 101)->orderBy('category_id')->pluck('category_id')->all());
+        }
+        // Add 16, remove 12, retain 15. A caller cannot target a different store.
+        foreach (range(1, 2) as $attempt) {
+            $this->postJson('/api/category/store/update', ['category_ids' => [15, 16], 'store_id' => 102])
+                ->assertOk()->assertJsonPath('status', true)->assertJsonCount(2, 'data')
+                ->assertJsonPath('data.0.id', 15)->assertJsonPath('data.1.id', 16);
+        }
+        $this->assertDatabaseCount('store_category', 3);
+        $this->assertDatabaseHas('store_category', ['store_id' => 102, 'category_id' => 12]);
+        $this->assertDatabaseMissing('store_category', ['store_id' => 101, 'category_id' => 12]);
+        $this->postJson('/api/store/me')->assertOk()->assertJsonCount(2, 'data.store.categories');
+        $this->getJson('/api/category/store/notAssigned')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', 12);
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        $this->loginAs(201);
+        $this->getJson('/api/store?category_id=12')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.user_id', 102);
+        $this->getJson('/api/store?category_id=16')->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.user_id', 101);
+        $this->getJson('/api/client/following')->assertOk()->assertJsonCount(2, 'data.0.store.categories');
+        $this->postJson('/api/category/store/update', ['category_ids' => []])->assertForbidden();
+        $this->loginAs(101);
+        $this->postJson('/api/category/store/update', ['category_ids' => []])->assertOk()->assertJsonPath('status', true)->assertJsonCount(0, 'data');
+        $this->assertDatabaseCount('store_category', 1);
+        $this->assertDatabaseCount('categories', 3);
+        $this->assertDatabaseHas('store_category', ['store_id' => 102, 'category_id' => 12]);
+        // Existing single-category endpoints still work.
+        $this->postJson('/api/category/store/add', ['category_id' => 12])->assertOk()->assertJsonPath('status', true);
+        $this->deleteJson('/api/category/12/store')->assertOk()->assertJsonPath('status', true);
+        $this->assertDatabaseCount('store_category', 1);
+    }
+
     public function test_customer_store_lists_include_categories_and_filter_by_membership(): void
     {
         DB::table('categories')->insert([

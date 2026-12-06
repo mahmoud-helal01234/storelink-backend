@@ -49,6 +49,7 @@ class FlutterApiContractTest extends TestCase
             'POST user/update-onesignal-device-id' => ['POST', 'user/update-onesignal-device-id', 'AuthController@oneSignalDeviceIdStore'],
             'POST oneSignalDeviceId' => ['POST', 'oneSignalDeviceId', 'AuthController@oneSignalDeviceIdStore'],
             'GET category' => ['GET', 'category', 'CategoriesController@get'],
+            'POST category/store/update' => ['POST', 'category/store/update', 'CategoriesController@updateMyStoreCategories'],
             'GET store' => ['GET', 'store', 'StoresController@get'],
             'GET stores_ads' => ['GET', 'stores_ads', 'StoreAdsController@get'],
             'POST stores_ads' => ['POST', 'stores_ads', 'StoreAdsController@create'],

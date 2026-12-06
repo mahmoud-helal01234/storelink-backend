@@ -9,6 +9,7 @@ use App\Http\Services\CategoriesService;
 use App\Http\Requests\Category\StoreRequest;
 use App\Http\Requests\Category\UpdateRequest;
 use App\Http\Requests\Category\AddCategoryToStoreRequest;
+use App\Http\Requests\Category\UpdateStoreCategoriesRequest;
 
 class CategoriesController extends Controller
 {
@@ -37,6 +38,11 @@ class CategoriesController extends Controller
         $category = $request->validated();
          $this->categoriesService->addCategoryToMyStore($category);
         return $this->apiResponse();
+    }
+
+    public function updateMyStoreCategories(UpdateStoreCategoriesRequest $request)
+    {
+        return $this->apiResponse($this->categoriesService->updateMyStoreCategories($request->validated()['category_ids']));
     }
 
     public function deleteCategoryFromMyStore($categoryId)
