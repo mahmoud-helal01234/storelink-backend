@@ -57,6 +57,5 @@ jobs:
           }
           echo 'CHECK=complete'.PHP_EOL;
           PHP
-          grep -E '^((CLIENT|STORE)_(ENV_ID|ENV_KEY|CONFIG_KEY|PROVIDER_HTTP)=[A-Z0-9]+|SCHEMA_[a-z_]+=[a-zA-Z0-9(),:\x27 ]+|CHECK=complete) "$tmp/out"
- "$tmp/out"
+          grep -E '^((CLIENT|STORE)_(ENV_ID|ENV_KEY|CONFIG_KEY|PROVIDER_HTTP)=|SCHEMA_|CHECK=complete)' "$tmp/out"
           grep -Fxq CHECK=complete "$tmp/out"
