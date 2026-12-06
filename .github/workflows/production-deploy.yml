@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      TARGET: 8aaf70de0b071fa1ae49208efd16a37a82f1d9b9
+      TARGET: 5b870d7a2da059f71c66a1f304d5f13dd6a8e8b6
       SSH_HOST: ${{ secrets.SSH_HOST }}
       SSH_PORT: ${{ secrets.SSH_PORT }}
       SSH_USERNAME: ${{ secrets.SSH_USERNAME }}
@@ -36,7 +36,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/47450433236 --jq '[.head_sha,.conclusion] | @tsv' | grep -Fx "$TARGET"$'\t'success
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/47677046668 --jq '[.head_sha,.conclusion] | @tsv' | grep -Fx "$TARGET"$'\t'success
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
