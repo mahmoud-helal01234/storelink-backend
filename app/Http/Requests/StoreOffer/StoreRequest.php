@@ -19,6 +19,11 @@ class StoreRequest extends FormRequest
 
     protected function prepareForValidation()
     {
+        // Multipart cannot represent an empty array using repeated branches[] fields.
+        // Accept the explicit empty-list marker without accepting arbitrary strings.
+        if ($this->input('branches') === '[]') {
+            $this->merge(['branches' => []]);
+        }
         // Accept the mobile UI label while retaining the stored enum value.
         if ($this->input('offer_type') === 'items') {
             $this->merge(['offer_type' => 'pieces']);
@@ -40,7 +45,7 @@ class StoreRequest extends FormRequest
             'buy_quantity' => 'sometimes|required|integer|min:1|max:99999999',
             'free_quantity' => 'sometimes|required|integer|min:1|max:99999999',
             'category_id' => 'required|integer|exists:categories,id',
-            'branches' => 'required|array|min:1',
+            'branches' => 'sometimes|array',
             'branches.*' => 'required|integer|distinct|exists:store_branches,id',
         ];
     }

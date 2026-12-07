@@ -808,6 +808,43 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/client/following')->assertOk()->assertJsonCount(0, 'data.0.store.offers');
     }
 
+    public function test_offer_branches_are_optional_and_can_be_cleared_explicitly(): void
+    {
+        $data = $this->offerFixture();
+        DB::table('store_branches')->where('store_id', 101)->delete();
+        $this->loginAs(101);
+        unset($data['branches']);
+        $id = $this->postJson('/api/store/offers', $data)->assertOk()
+            ->assertJsonPath('status', true)->assertJsonCount(0, 'data.branches')->json('data.id');
+        foreach ([[], '[]'] as $empty) {
+            $this->postJson('/api/store/offers', array_merge($data, ['branches' => $empty]))
+                ->assertOk()->assertJsonPath('status', true)->assertJsonCount(0, 'data.branches');
+        }
+        $this->assertDatabaseCount('store_offer_branches', 0);
+        $this->postJson('/api/store/offers', array_merge($data, ['branches' => [2]]))->assertForbidden();
+        $this->postJson('/api/store/offers', array_merge($data, ['branches' => 'invalid']))
+            ->assertJsonPath('status', false);
+        DB::table('store_branches')->insert(['id' => 1, 'store_id' => 101]);
+        $this->postJson('/api/store/offers/'.$id, ['branches' => [1]])->assertOk()
+            ->assertJsonPath('data.branches.0.id', 1);
+        $this->postJson('/api/store/offers/'.$id, ['name_en' => 'Updated'])->assertOk()
+            ->assertJsonPath('data.branches.0.id', 1);
+        $this->postJson('/api/store/offers/'.$id, ['branches' => [2]])->assertForbidden();
+        $this->post('/api/store/offers/'.$id, ['branches' => '[]'])->assertOk()
+            ->assertJsonPath('status', true)->assertJsonCount(0, 'data.branches');
+        $this->postJson('/api/store/offers/'.$id, ['branches' => [1]])->assertOk();
+        $this->postJson('/api/store/offers/'.$id, ['branches' => []])->assertOk()
+            ->assertJsonPath('status', true)->assertJsonCount(0, 'data.branches');
+        $this->assertDatabaseCount('store_offer_branches', 0);
+        $this->loginAs(201);
+        $this->getJson('/api/client/offers?store_id=101&lat=30&long=31')->assertOk()
+            ->assertJsonCount(3, 'data')->assertJsonCount(0, 'data.0.branches')
+            ->assertJsonPath('data.0.nearest_branch', null)->assertJsonPath('data.0.distance', null);
+        $this->getJson('/api/client/offers/'.$id)->assertOk()->assertJsonCount(0, 'data.participating_branches');
+        $this->getJson('/api/store?store_id=101')->assertOk()->assertJsonCount(3, 'data.0.offers');
+        $this->getJson('/api/client/offers?store_id=101&branch_id=1')->assertOk()->assertJsonCount(0, 'data');
+    }
+
     public function test_offer_filters_distance_and_status(): void
     {
         $data = $this->offerFixture();

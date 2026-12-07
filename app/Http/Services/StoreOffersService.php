@@ -126,7 +126,7 @@ class StoreOffersService
     public function create(array $data)
     {
         $storeId = $this->requireStore()->id;
-        $branchIds = $data['branches'];
+        $branchIds = $data['branches'] ?? [];
         unset($data['branches']);
         $this->assertCategoryBelongsToStore($data['category_id'], $storeId);
         $data['store_id'] = $storeId;
