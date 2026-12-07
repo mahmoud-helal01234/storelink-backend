@@ -32,6 +32,8 @@ jobs:
           php -l app/Http/Services/StoreEngagementService.php
           php -l app/Http/Services/StoresService.php
           php -l app/Http/Services/StoreOffersService.php
+          php -l app/Http/Requests/StoreOffer/StoreRequest.php
+          php -l app/Http/Requests/StoreOffer/UpdateRequest.php
           php -l app/Http/Services/StoreBranchesService.php
           php -l app/Http/Traits/NotificationTrait.php
           php -l app/Http/Traits/FileUploadTrait.php
