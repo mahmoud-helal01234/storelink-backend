@@ -85,7 +85,7 @@ class StoresController extends Controller
     public function get(StoreListRequest $request)
     {
         $location = $request->validated();
-        $store = $this->storesService->get($location['lat'] ?? null, $location['long'] ?? null, $location['search'] ?? null, $location['category_id'] ?? null);
+        $store = $this->storesService->get($location['lat'] ?? null, $location['long'] ?? null, $location['search'] ?? null, $location['category_id'] ?? null, $location['store_id'] ?? null);
         return $this->apiResponse($store);
     }
 

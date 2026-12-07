@@ -773,6 +773,41 @@ class StoreReviewsTest extends TestCase
             ->assertOk()->assertJsonPath('status', false);
     }
 
+    public function test_customer_stores_embed_only_their_active_offers_with_branches(): void
+    {
+        $data = $this->offerFixture();
+        $this->loginAs(101);
+        $active = $this->postJson('/api/store/offers', $data)->assertOk()->json('data.id');
+        $this->postJson('/api/store/offers', array_replace($data, [
+            'starts_at' => now()->addDays(2)->toDateTimeString(),
+            'ends_at' => now()->addDays(3)->toDateTimeString(),
+        ]))->assertOk();
+        $this->postJson('/api/store/offers', array_replace($data, [
+            'starts_at' => now()->subDays(3)->toDateTimeString(),
+            'ends_at' => now()->subDays(2)->toDateTimeString(),
+        ]))->assertOk();
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        $this->loginAs(201);
+        $stores = collect($this->getJson('/api/store')->assertOk()->json('data'))->keyBy('user_id');
+        $this->assertCount(1, $stores[101]['offers']);
+        $this->assertSame($active, $stores[101]['offers'][0]['id']);
+        $this->assertSame([], $stores[102]['offers']);
+        $this->getJson('/api/store?store_id=101')->assertOk()->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.user_id', 101)
+            ->assertJsonCount(1, 'data.0.offers')
+            ->assertJsonPath('data.0.offers.0.status', 'active')
+            ->assertJsonPath('data.0.offers.0.category.id', 1)
+            ->assertJsonPath('data.0.offers.0.branches.0.id', 1)
+            ->assertJsonPath('data.0.offers.0.store.user_id', 101);
+        $this->getJson('/api/client/following')->assertOk()
+            ->assertJsonPath('data.0.store.offers.0.id', $active);
+        $this->getJson('/api/store?store_id=999999')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/store?store_id=0')->assertJsonPath('status', false);
+        DB::table('users')->where('id', 101)->update(['active' => 0]);
+        $this->getJson('/api/store?store_id=101')->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson('/api/client/following')->assertOk()->assertJsonCount(0, 'data.0.store.offers');
+    }
+
     public function test_offer_filters_distance_and_status(): void
     {
         $data = $this->offerFixture();

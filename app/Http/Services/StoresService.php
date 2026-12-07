@@ -254,7 +254,7 @@ class StoresService
         return $store->user_id;
     }
 
-    public function get($latitude = null, $longitude = null, $search = null, $categoryId = null)
+    public function get($latitude = null, $longitude = null, $search = null, $categoryId = null, $storeId = null)
     {
         $viewer = $this->getLoggedInUser();
         $clientId = $viewer && $viewer->role === 'client' && (int) $viewer->active === 1
@@ -262,6 +262,8 @@ class StoresService
 
         $stores = Store::query()
             ->with(['user', 'branches', 'interiorImages', 'categories'])
+            ->withCustomerOffers()
+            ->when($storeId !== null, fn ($query) => $query->where('stores.user_id', $storeId))
             ->withCount(['followers', 'reviews'])
             ->withAvg('reviews', 'rating')
             ->withClientEngagement($clientId);

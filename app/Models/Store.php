@@ -96,6 +96,19 @@ class Store extends Model
         return $query->withCasts(['is_following' => 'boolean', 'my_rating' => 'integer']);
     }
 
+    // Public customer payload: only currently available offers, with the
+    // same category and participating branch metadata as /client/offers.
+    public function scopeWithCustomerOffers($query)
+    {
+        $now = now();
+        return $query->with(['offers' => fn ($offers) => $offers
+            ->whereHas('store.user', fn ($user) => $user->where('active', 1))
+            ->where('starts_at', '<=', $now)
+            ->where('ends_at', '>=', $now)
+            ->with(['category', 'branches', 'store:user_id,name_en,name_ar,first_phone_number,whatsapp_number'])
+            ->orderBy('ends_at')->orderBy('id')]);
+    }
+
     public function offers()
     {
         return $this->hasMany(StoreOffer::class, 'store_id', 'user_id');

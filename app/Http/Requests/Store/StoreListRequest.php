@@ -10,6 +10,7 @@ class StoreListRequest extends LocationRequest
     {
         return array_merge(parent::rules(), [
             'category_id' => 'sometimes|required|integer|min:1',
+            'store_id' => 'sometimes|required|integer|min:1',
         ]);
     }
 }
