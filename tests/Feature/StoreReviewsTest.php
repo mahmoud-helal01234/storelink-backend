@@ -99,13 +99,44 @@ class StoreReviewsTest extends TestCase
             $this->assertSame($row['to'], $saved[$row['week_day_id']]['to']);
         }
         $this->assertDatabaseHas('store_working_hours', ['store_id' => 102, 'from' => '08:00', 'to' => '09:00']);
-        foreach ([['from' => '25:00', 'to' => '02:00'], ['from' => '09:00', 'to' => '09:00'], ['from' => '20:00', 'to' => '25:00']] as $invalid) {
+        foreach ([['from' => '25:00', 'to' => '02:00'], ['from' => '20:00', 'to' => '25:00']] as $invalid) {
             $this->postJson('/api/store/working_hours/update', [array_merge(['week_day_id' => 1, 'full_day' => false], $invalid)])
                 ->assertJsonPath('status', false);
         }
         $this->assertSame(7, DB::table('store_working_hours')->where('store_id', 101)->count());
         $this->loginAs(201);
         $this->postJson('/api/store/working_hours/update', $hours)->assertForbidden();
+    }
+
+    public function test_equal_working_hours_are_accepted_as_24_hour_intervals_without_losing_start_time(): void
+    {
+        foreach (range(1, 7) as $id) {
+            DB::table('week_days')->insert(['id' => $id, 'name_en' => 'Day '.$id, 'name_ar' => 'Day '.$id]);
+        }
+        DB::connection()->getPdo()->sqliteCreateFunction('FIELD', static function ($value, ...$order) {
+            $index = array_search($value, $order);
+            return $index === false ? 0 : $index + 1;
+        }, -1);
+        $this->loginAs(101);
+        $hours = [
+            ['week_day_id' => 6, 'full_day' => 0],
+            ['week_day_id' => 7, 'full_day' => 0],
+            ['week_day_id' => 1, 'from' => '08:00', 'to' => '00:00', 'full_day' => 0],
+            ['week_day_id' => 2, 'from' => '08:00', 'to' => '08:00', 'full_day' => 0],
+            ['week_day_id' => 3, 'from' => '08:00', 'to' => '00:00', 'full_day' => 0],
+            ['week_day_id' => 4, 'from' => '20:00', 'to' => '20:00', 'full_day' => 0],
+            ['week_day_id' => 5, 'from' => '00:00', 'to' => '00:00', 'full_day' => 0],
+        ];
+        $this->postJson('/api/store/working_hours/update', $hours)->assertOk()->assertJsonPath('status', true);
+        $saved = collect($this->getJson('/api/store/working_hours/0')->assertOk()->json('data'))->keyBy('id');
+        foreach ($hours as $row) {
+            $expected = array_merge(['from' => null, 'to' => null], $row, ['store_id' => 101]);
+            $this->assertDatabaseHas('store_working_hours', $expected);
+            $this->assertSame($expected['from'], $saved[$row['week_day_id']]['from']);
+            $this->assertSame($expected['to'], $saved[$row['week_day_id']]['to']);
+            $this->assertEquals(0, $saved[$row['week_day_id']]['full_day']);
+        }
+        $this->assertDatabaseCount('store_working_hours', 7);
     }
 
     private function seedReviews(): void
