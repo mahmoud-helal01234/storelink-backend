@@ -133,6 +133,41 @@ class StoreReviewsTest extends TestCase
         $this->postJson('/api/client/store/999/review', ['rating' => 4])->assertNotFound();
     }
 
+    public function test_review_edit_window_restarts_on_each_successful_save_and_expires_at_five_minutes(): void
+    {
+        $this->loginAs(201);
+        $start = now()->startOfSecond();
+        $this->travelTo($start);
+        try {
+            $created = $this->postJson('/api/client/store/101/review', ['rating' => 4, 'comment' => 'First'])
+                ->assertOk()->assertJsonPath('status', true)
+                ->assertJsonPath('data.created_at', $start->copy()->utc()->toIso8601String())
+                ->assertJsonPath('data.updated_at', $start->copy()->utc()->toIso8601String())->json('data');
+            $this->travelTo($start->copy()->addMinutes(4)->addSeconds(59));
+            $updated = $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'Changed'])
+                ->assertOk()->assertJsonPath('data.id', $created['id'])
+                ->assertJsonPath('data.created_at', $created['created_at'])->json('data');
+            $this->assertSame(now()->utc()->toIso8601String(), $updated['updated_at']);
+            $this->getJson('/api/client/my-reviews')->assertOk()->assertJsonPath('data.0.updated_at', $updated['updated_at']);
+            $this->getJson('/api/store/101/reviews')->assertOk()->assertJsonPath('data.0.updated_at', $updated['updated_at']);
+            $this->travelTo($start->copy()->addMinutes(9)->addSeconds(58));
+            $again = $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'Changed'])
+                ->assertOk()->assertJsonPath('status', true)->json('data');
+            $this->assertSame(now()->utc()->toIso8601String(), $again['updated_at']);
+            $this->travelTo($start->copy()->addMinutes(14)->addSeconds(58));
+            $this->postJson('/api/client/store/101/review', ['rating' => 1, 'comment' => 'Too late'])
+                ->assertStatus(422)->assertJsonPath('status', false);
+            $this->getJson('/api/client/my-reviews')->assertOk()->assertJsonPath('data.0.updated_at', $again['updated_at'])
+                ->assertJsonPath('data.0.comment', 'Changed');
+            $this->assertDatabaseCount('store_reviews', 1);
+            $this->loginAs(202);
+            $this->postJson('/api/client/store/101/review', ['rating' => 3])->assertOk();
+            $this->assertDatabaseCount('store_reviews', 2);
+        } finally {
+            $this->travelBack();
+        }
+    }
+
     public function test_public_and_owner_reviews_are_scoped_to_the_store_and_hide_phone(): void
     {
         $this->seedReviews();

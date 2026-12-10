@@ -63,11 +63,27 @@ class StoreEngagementService
     {
         $user = $this->requireClient();
         $store = $this->getStore($storeId);
-        $review = StoreReview::updateOrCreate(
-            ['store_id' => $store->user_id, 'client_id' => $user->id],
-            ['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]
-        );
-        return $review->load('client:user_id,name');
+        return DB::transaction(function () use ($store, $user, $data) {
+            // Serialize review writes, including the first insert for this store.
+            Store::whereKey($store->user_id)->lockForUpdate()->firstOrFail();
+            $review = StoreReview::where('store_id', $store->user_id)
+                ->where('client_id', $user->id)->lockForUpdate()->first();
+            $now = now()->startOfSecond();
+            if ($review !== null) {
+                $lastSavedAt = $review->updated_at ?? $review->created_at;
+                if ($lastSavedAt === null || $now->gte($lastSavedAt->copy()->addMinutes(5))) {
+                    throw new HttpResponseException($this->apiResponse(null, false, __('validation.review_edit_expired'), 422));
+                }
+            } else {
+                $review = new StoreReview(['store_id' => $store->user_id, 'client_id' => $user->id]);
+                $review->created_at = $now;
+            }
+            $review->fill(['rating' => $data['rating'], 'comment' => $data['comment'] ?? null]);
+            // Explicitly persist the timestamp even on a successful unchanged save.
+            $review->updated_at = $now;
+            $review->save();
+            return $review->fresh()->load('client:user_id,name');
+        });
     }
 
     public function getMyReviews()

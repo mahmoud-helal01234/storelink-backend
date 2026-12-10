@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'review_edit_expired' => 'The five-minute review editing window has expired.',
 
     /*
     |--------------------------------------------------------------------------
