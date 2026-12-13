@@ -315,10 +315,13 @@ class ClientsService
         $providerUser = match ($data['provider']) {
             'google' => app(GoogleMobileIdentity::class)->verify($data['access_token']),
             'facebook' => app(FacebookMobileIdentity::class)->verify($data['access_token']),
-            default => Socialite::driver($data['provider'])->stateless()->userFromToken($data['access_token']),
+            'apple' => app(AppleMobileIdentity::class)->verify($data['access_token']),
         };
         if ($data['provider'] === 'facebook') {
             return (new FacebookLoginService())->login($providerUser, 'client');
+        }
+        if ($data['provider'] === 'apple') {
+            return (new AppleLoginService())->login($providerUser, 'client');
         }
         $email = $providerUser->getEmail();
         if (!is_string($email) || trim($email) === '') {

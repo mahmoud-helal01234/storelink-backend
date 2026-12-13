@@ -29,6 +29,7 @@ class User extends Authenticatable implements JWTSubject
         'id',
         'email',
         'facebook_id',
+        'apple_id',
         'password',
         'role',
         'active',
@@ -45,6 +46,7 @@ class User extends Authenticatable implements JWTSubject
      */
     protected $hidden = [
         'facebook_id',
+        'apple_id',
         'password',
         'remember_token',
         'auth_session_version'

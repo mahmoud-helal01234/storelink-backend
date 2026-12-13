@@ -34,6 +34,11 @@ return [
     ],
     'apple' => [
         'client_id' => env('APPLE_CLIENT_ID'),
+        // Native Apple ID tokens use each app's bundle identifier as audience.
+        'mobile_client_ids' => array_values(array_filter(array_map(
+            'trim',
+            explode(',', env('APPLE_MOBILE_CLIENT_IDS', 'com.storelink.client,com.storelink.business'))
+        ))),
         'client_secret' => env('APPLE_CLIENT_SECRET'),
         //'redirect' => env('APPLE_REDIRECT_URI'),
         'redirect' => null
