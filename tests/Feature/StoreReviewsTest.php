@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 class StoreReviewsTest extends TestCase
@@ -330,30 +331,37 @@ class StoreReviewsTest extends TestCase
         $this->assertSame(0, $offers[$second]['view_count']);
     }
 
-    public function test_notification_targets_are_not_sent_twice(): void
+    public function test_offer_creation_notifies_only_eligible_followers_and_edit_does_not_resend(): void
     {
         $data = $this->offerFixture();
-        $this->loginAs(101);
-        $id = $this->postJson('/api/store/offers', $data)->assertOk()->json('data.id');
-        DB::table('store_follows')->insert([['store_id' => 101, 'client_id' => 201], ['store_id' => 101, 'client_id' => 202]]);
+        DB::table('store_follows')->insert([
+            ['store_id' => 101, 'client_id' => 201],
+            ['store_id' => 101, 'client_id' => 202],
+            ['store_id' => 102, 'client_id' => 203],
+        ]);
+        DB::table('users')->insert(['id' => 203, 'role' => 'client', 'active' => 1, 'one_signal_device_id' => 'other-store-follower']);
         DB::table('users')->where('id', 201)->update(['one_signal_device_id' => 'test-device-1']);
         DB::table('users')->where('id', 202)->update(['one_signal_device_id' => 'test-device-2', 'active' => 0]);
+        config(['notification_delivery.client' => ['app_id' => 'test-app', 'token' => 'test-key']]);
+        $transactionLevelAtPush = null;
+        Http::fake(['https://api.onesignal.com/notifications' => function () use (&$transactionLevelAtPush) {
+            $transactionLevelAtPush = DB::transactionLevel();
+            return Http::response(['id' => 'test-notification']);
+        }]);
 
-        $service = new class extends \App\Http\Services\StoreOffersService {
-            public int $calls = 0;
-            public array $targets = [];
-            public function sendNotification($data_send = [], $users = [], $app = 'client')
-            {
-                $this->calls++;
-                $this->targets = $users;
-                return '{"id":"test-notification"}';
-            }
-        };
-        $this->assertSame(['recipient_count' => 1], $service->notifyFollowers($id));
-        $this->assertSame(['recipient_count' => 1], $service->notifyFollowers($id));
-        $this->assertSame(1, $service->calls);
-        $this->assertSame(['test-device-1'], $service->targets);
+        $this->loginAs(101);
+        $id = $this->postJson('/api/store/offers', $data)->assertOk()->assertJsonPath('status', true)->json('data.id');
+        $this->postJson('/api/store/offers/'.$id, ['name_en' => 'Updated offer'])->assertOk()->assertJsonPath('status', true);
+        $this->postJson('/api/store/offers/'.$id.'/notify-followers')->assertNotFound();
+
+        $this->assertSame(0, $transactionLevelAtPush);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request['include_subscription_ids'] === ['test-device-1']
+            && $request['data']['store_offer_id'] === $id
+            && $request['data']['notification_type'] === 'store_offer'
+            && !isset($request['included_segments']));
         $this->assertDatabaseCount('store_offer_notification_recipients', 1);
+        $this->assertDatabaseHas('store_offer_notification_recipients', ['store_offer_id' => $id, 'client_id' => 201]);
         $this->assertDatabaseCount('notifications', 1);
         $this->assertDatabaseHas('notifications', ['user_id' => 201, 'read_at' => null]);
     }
@@ -361,16 +369,10 @@ class StoreReviewsTest extends TestCase
     public function test_offer_notifications_create_inbox_without_device_and_scope_unread_actions(): void
     {
         $this->loginAs(101);
-        $id = $this->postJson('/api/store/offers', $this->offerFixture())->assertOk()->json('data.id');
         DB::table('store_follows')->insert([['store_id' => 101, 'client_id' => 201], ['store_id' => 101, 'client_id' => 202]]);
-        $service = new class extends \App\Http\Services\StoreOffersService {
-            public function sendNotification($data_send = [], $users = [], $app = 'client')
-            {
-                throw new \RuntimeException('Must not send push to all');
-            }
-        };
-        $this->assertSame(['recipient_count' => 2], $service->notifyFollowers($id));
-        $this->assertSame(['recipient_count' => 2], $service->notifyFollowers($id));
+        Http::fake();
+        $this->postJson('/api/store/offers', $this->offerFixture())->assertOk()->assertJsonPath('status', true);
+        Http::assertNothingSent();
         $this->assertDatabaseCount('notifications', 2);
         $this->loginAs(201);
         $this->getJson('/api/notification/unread-count')->assertOk()->assertJsonPath('data.count', 1);
@@ -387,24 +389,35 @@ class StoreReviewsTest extends TestCase
         $this->getJson('/api/notification/unread-count')->assertOk()->assertJsonPath('data.count', 0);
     }
 
-    public function test_provider_failure_rolls_back_inbox_and_recipient_records(): void
+    public function test_push_provider_failure_keeps_offer_and_follower_inbox(): void
     {
         $this->loginAs(101);
-        $id = $this->postJson('/api/store/offers', $this->offerFixture())->assertOk()->json('data.id');
         DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
         DB::table('users')->where('id', 201)->update(['one_signal_device_id' => 'synthetic-subscription']);
-        $service = new class extends \App\Http\Services\StoreOffersService {
-            public function sendNotification($data_send = [], $users = [], $app = 'client')
-            {
-                throw new \RuntimeException('Synthetic provider error');
-            }
-        };
-        try {
-            $service->notifyFollowers($id);
-            $this->fail('Expected provider failure');
-        } catch (\RuntimeException $e) {
-            $this->assertSame('Synthetic provider error', $e->getMessage());
-        }
+        config(['notification_delivery.client' => ['app_id' => 'test-app', 'token' => 'test-key']]);
+        Http::fake(['https://api.onesignal.com/notifications' => Http::response([], 503)]);
+
+        $id = $this->postJson('/api/store/offers', $this->offerFixture())->assertOk()->assertJsonPath('status', true)->json('data.id');
+
+        Http::assertSentCount(1);
+        $this->assertDatabaseHas('store_offers', ['id' => $id]);
+        $this->assertDatabaseHas('notifications', ['user_id' => 201]);
+        $this->assertDatabaseHas('store_offer_notification_recipients', ['store_offer_id' => $id, 'client_id' => 201]);
+    }
+
+    public function test_rejected_offer_does_not_create_follower_notifications(): void
+    {
+        $this->loginAs(101);
+        DB::table('store_follows')->insert(['store_id' => 101, 'client_id' => 201]);
+        DB::table('users')->where('id', 201)->update(['one_signal_device_id' => 'synthetic-subscription']);
+        config(['notification_delivery.client' => ['app_id' => 'test-app', 'token' => 'test-key']]);
+        Http::fake();
+
+        $data = array_replace($this->offerFixture(), ['branches' => [2]]);
+        $this->postJson('/api/store/offers', $data)->assertForbidden();
+
+        Http::assertNothingSent();
+        $this->assertDatabaseCount('store_offers', 0);
         $this->assertDatabaseCount('notifications', 0);
         $this->assertDatabaseCount('store_offer_notification_recipients', 0);
     }

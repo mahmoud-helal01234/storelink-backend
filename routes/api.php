@@ -158,7 +158,6 @@ Route::group(['middleware' => ['api'], 'namespace' => 'App\Http\Controllers'], f
             Route::post('store/offers', 'StoreOffersController@create');
             Route::post('store/offers/{id}', 'StoreOffersController@update');
             Route::delete('store/offers/{id}', 'StoreOffersController@delete');
-            Route::post('store/offers/{id}/notify-followers', 'StoreOffersController@notifyFollowers');
 
 
             Route::post('stores_ads', 'StoreAdsController@create');

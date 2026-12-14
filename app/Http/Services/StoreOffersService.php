@@ -13,6 +13,7 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 class StoreOffersService
 {
@@ -139,6 +140,7 @@ class StoreOffersService
             $this->assertBranchesBelongToStore($branchIds, $storeId);
             $offer = StoreOffer::create($data);
             $offer->branches()->sync($branchIds);
+            $this->notifyFollowers($offer);
             return $offer->load(['branches', 'category']);
         });
     }
@@ -192,73 +194,59 @@ class StoreOffersService
         return ['recorded' => true];
     }
 
-    public function notifyFollowers($id)
+    private function notifyFollowers(StoreOffer $offer): void
     {
-        $storeId = $this->requireStore()->id;
+        $recipients = User::join('store_follows', 'store_follows.client_id', '=', 'users.id')
+            ->where('store_follows.store_id', $offer->store_id)
+            ->where('users.active', 1)
+            ->where('users.role', 'client')
+            ->select('users.id', 'users.one_signal_device_id')
+            ->distinct()
+            ->get();
 
-        // Serialize requests for the same offer; retry only recipients not recorded as sent.
-        return DB::transaction(function () use ($id, $storeId) {
-            $offer = StoreOffer::where('store_id', $storeId)->lockForUpdate()->find($id);
-            if ($offer === null) {
-                throw new HttpResponseException($this->apiResponse(null, false, __('validation.not_exist'), 404));
-            }
+        if ($recipients->isEmpty()) {
+            return;
+        }
 
-            $recipients = User::join('store_follows', 'store_follows.client_id', '=', 'users.id')
-                ->where('store_follows.store_id', $storeId)
-                ->where('users.active', 1)
-                ->where('users.role', 'client')
-                ->whereNotExists(function ($query) use ($offer) {
-                    $query->selectRaw('1')->from('store_offer_notification_recipients')
-                        ->where('store_offer_id', $offer->id)
-                        ->whereColumn('client_id', 'users.id');
-                })
-                ->select('users.id', 'users.one_signal_device_id')
-                ->get();
-
-            if ($recipients->isNotEmpty()) {
-                $payload = [
-                    'title_en' => mb_substr($offer->name_en, 0, 50),
-                    'title_ar' => mb_substr($offer->name_ar, 0, 50),
-                    'body_en' => mb_substr($offer->details_en, 0, 150),
-                    'body_ar' => mb_substr($offer->details_ar, 0, 150),
-                    'notification_type' => 'store_offer',
+        $payload = [
+            'title_en' => mb_substr($offer->name_en, 0, 50),
+            'title_ar' => mb_substr($offer->name_ar, 0, 50),
+            'body_en' => mb_substr($offer->details_en, 0, 150),
+            'body_ar' => mb_substr($offer->details_ar, 0, 150),
+            'notification_type' => 'store_offer',
+            'store_offer_id' => $offer->id,
+            'store_id' => $offer->store_id,
+        ];
+        $createdAt = now();
+        foreach ($recipients->chunk(500) as $chunk) {
+            DB::table('notifications')->insert($chunk->map(fn ($recipient) => [
+                'user_id' => $recipient->id,
+                'title_en' => $payload['title_en'], 'title_ar' => $payload['title_ar'],
+                'body_en' => $payload['body_en'], 'body_ar' => $payload['body_ar'],
+                'created_at' => $createdAt, 'updated_at' => $createdAt, 'read_at' => null,
+            ])->all());
+            DB::table('store_offer_notification_recipients')->insert(
+                $chunk->map(fn ($recipient) => [
                     'store_offer_id' => $offer->id,
-                    'store_id' => $storeId,
-                ];
-                // Inbox entries exist even for followers without push permission.
-                $subscriptions = $recipients->pluck('one_signal_device_id')
-                    ->filter(fn ($id) => is_string($id) && trim($id) !== '')
-                    ->unique()->values()->all();
-                $createdAt = now();
-                foreach ($recipients->chunk(500) as $chunk) {
-                    DB::table('notifications')->insert($chunk->map(fn ($recipient) => [
-                        'user_id' => $recipient->id,
-                        'title_en' => $payload['title_en'], 'title_ar' => $payload['title_ar'],
-                        'body_en' => $payload['body_en'], 'body_ar' => $payload['body_ar'],
-                        'created_at' => $createdAt, 'updated_at' => $createdAt, 'read_at' => null,
-                    ])->all());
-                }
-                // Never send to All when no eligible subscription exists.
-                // A provider failure rolls back inbox and deduplication records for retry.
-                if ($subscriptions !== []) {
+                    'client_id' => $recipient->id,
+                    'sent_at' => $createdAt,
+                ])->all()
+            );
+        }
+
+        $subscriptions = $recipients->pluck('one_signal_device_id')
+            ->filter(fn ($id) => is_string($id) && trim($id) !== '')
+            ->unique()->values()->all();
+
+        if ($subscriptions !== []) {
+            DB::afterCommit(function () use ($payload, $subscriptions) {
+                try {
                     $this->sendNotification($payload, $subscriptions, 'client');
+                } catch (Throwable $exception) {
+                    report($exception);
                 }
-
-                $sentAt = now();
-                foreach ($recipients->chunk(500) as $chunk) {
-                    DB::table('store_offer_notification_recipients')->insertOrIgnore(
-                        $chunk->map(fn ($recipient) => [
-                            'store_offer_id' => $offer->id,
-                            'client_id' => $recipient->id,
-                            'sent_at' => $sentAt,
-                        ])->all()
-                    );
-                }
-            }
-
-            // Unique notified followers (inbox, plus push when a subscription exists), not delivery receipts.
-            return ['recipient_count' => DB::table('store_offer_notification_recipients')->where('store_offer_id', $offer->id)->count()];
-        });
+            });
+        }
     }
 
     private function normalizeOfferQuantities(array $data, ?StoreOffer $existing = null): array

@@ -66,9 +66,4 @@ class StoreOffersController extends Controller
     {
         return $this->apiResponse($this->storeOffersService->recordClick($id));
     }
-
-    public function notifyFollowers($id)
-    {
-        return $this->apiResponse($this->storeOffersService->notifyFollowers($id));
-    }
 }

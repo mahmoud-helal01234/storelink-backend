@@ -73,7 +73,6 @@ class FlutterApiContractTest extends TestCase
             'POST store/offers' => ['POST', 'store/offers', 'StoreOffersController@create'],
             'POST store/offers/1' => ['POST', 'store/offers/1', 'StoreOffersController@update'],
             'DELETE store/offers/1' => ['DELETE', 'store/offers/1', 'StoreOffersController@delete'],
-            'POST store/offers/1/notify-followers' => ['POST', 'store/offers/1/notify-followers', 'StoreOffersController@notifyFollowers'],
             'GET client/offers' => ['GET', 'client/offers', 'StoreOffersController@listActive'],
             'GET client/offers/1' => ['GET', 'client/offers/1', 'StoreOffersController@getForClient'],
             'POST client/offers/1/click' => ['POST', 'client/offers/1/click', 'StoreOffersController@recordClick'],
