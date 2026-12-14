@@ -30,7 +30,7 @@ class StoreReviewsTest extends TestCase
         $db->statement('CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, active INTEGER, is_profile_completed INTEGER, one_signal_device_id TEXT)');
         $db->statement('CREATE TABLE clients (user_id INTEGER PRIMARY KEY, name TEXT, phone TEXT, lat REAL, long REAL, address TEXT)');
         $db->statement('CREATE TABLE stores (user_id INTEGER PRIMARY KEY, name_ar TEXT, name_en TEXT, lat REAL, long REAL, first_phone_number TEXT, whatsapp_number TEXT)');
-        $db->statement('CREATE TABLE store_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, client_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT, updated_at TEXT, UNIQUE(store_id, client_id))');
+        $db->statement('CREATE TABLE store_reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, store_id INTEGER, client_id INTEGER, rating INTEGER, comment TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE store_follows (id INTEGER PRIMARY KEY, store_id INTEGER, client_id INTEGER, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE store_branches (id INTEGER PRIMARY KEY, store_id INTEGER, lat REAL, long REAL, name_ar TEXT, name_en TEXT, address_ar TEXT, address_en TEXT, phone TEXT, created_at TEXT, updated_at TEXT)');
         $db->statement('CREATE TABLE store_interior_images (id INTEGER PRIMARY KEY, store_id INTEGER, image_path TEXT, created_at TEXT, updated_at TEXT)');
@@ -149,17 +149,28 @@ class StoreReviewsTest extends TestCase
         ]);
     }
 
-    public function test_client_can_create_and_update_own_review_and_list_it(): void
+    public function test_client_can_create_multiple_reviews_for_the_same_store(): void
     {
         $this->loginAs(201);
-        $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'First'])
+
+        $first = $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'First'])
             ->assertOk()->assertJsonPath('data.client.user_id', 201)
-            ->assertJsonPath('data.client.name', 'First client');
-        $this->postJson('/api/client/store/101/review', ['rating' => 4, 'comment' => 'Updated'])
-            ->assertOk()->assertJsonPath('data.rating', 4);
-        $this->assertDatabaseCount('store_reviews', 1);
+            ->assertJsonPath('data.client.name', 'First client')->json('data');
+
+        $second = $this->postJson('/api/client/store/101/review', ['rating' => 4, 'comment' => 'Second'])
+            ->assertOk()->assertJsonPath('data.rating', 4)
+            ->assertJsonPath('data.comment', 'Second')->json('data');
+
+        $this->assertNotSame($first['id'], $second['id']);
+        $this->assertDatabaseCount('store_reviews', 2);
+        $this->assertDatabaseHas('store_reviews', ['id' => $first['id'], 'comment' => 'First']);
+        $this->assertDatabaseHas('store_reviews', ['id' => $second['id'], 'comment' => 'Second']);
+
         $this->getJson('/api/client/my-reviews')->assertOk()
-            ->assertJsonCount(1, 'data')->assertJsonPath('data.0.store.user_id', 101);
+            ->assertJsonCount(2, 'data');
+        $this->getJson('/api/store/101/reviews')->assertOk()
+            ->assertJsonCount(2, 'data');
+
         $this->postJson('/api/client/store/101/review', ['rating' => 6])
             ->assertJsonPath('status', false);
         $this->postJson('/api/client/store/999/review', ['rating' => 4])->assertNotFound();
@@ -176,18 +187,18 @@ class StoreReviewsTest extends TestCase
                 ->assertJsonPath('data.created_at', $start->copy()->utc()->toIso8601String())
                 ->assertJsonPath('data.updated_at', $start->copy()->utc()->toIso8601String())->json('data');
             $this->travelTo($start->copy()->addMinutes(4)->addSeconds(59));
-            $updated = $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'Changed'])
+            $updated = $this->postJson('/api/client/store/101/review', ['review_id' => $created['id'], 'rating' => 5, 'comment' => 'Changed'])
                 ->assertOk()->assertJsonPath('data.id', $created['id'])
                 ->assertJsonPath('data.created_at', $created['created_at'])->json('data');
             $this->assertSame(now()->utc()->toIso8601String(), $updated['updated_at']);
             $this->getJson('/api/client/my-reviews')->assertOk()->assertJsonPath('data.0.updated_at', $updated['updated_at']);
             $this->getJson('/api/store/101/reviews')->assertOk()->assertJsonPath('data.0.updated_at', $updated['updated_at']);
             $this->travelTo($start->copy()->addMinutes(9)->addSeconds(58));
-            $again = $this->postJson('/api/client/store/101/review', ['rating' => 5, 'comment' => 'Changed'])
+            $again = $this->postJson('/api/client/store/101/review', ['review_id' => $created['id'], 'rating' => 5, 'comment' => 'Changed'])
                 ->assertOk()->assertJsonPath('status', true)->json('data');
             $this->assertSame(now()->utc()->toIso8601String(), $again['updated_at']);
             $this->travelTo($start->copy()->addMinutes(14)->addSeconds(58));
-            $this->postJson('/api/client/store/101/review', ['rating' => 1, 'comment' => 'Too late'])
+            $this->postJson('/api/client/store/101/review', ['review_id' => $created['id'], 'rating' => 1, 'comment' => 'Too late'])
                 ->assertStatus(422)->assertJsonPath('status', false);
             $this->getJson('/api/client/my-reviews')->assertOk()->assertJsonPath('data.0.updated_at', $again['updated_at'])
                 ->assertJsonPath('data.0.comment', 'Changed');
