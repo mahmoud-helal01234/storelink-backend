@@ -21,6 +21,7 @@ class StoreReviewRequest extends FormRequest
         return [
             'rating' => 'required|integer|between:1,5',
             'comment' => 'sometimes|nullable|string|max:2000',
+            'review_id' => 'sometimes|required|integer|exists:store_reviews,id',
         ];
     }
 
