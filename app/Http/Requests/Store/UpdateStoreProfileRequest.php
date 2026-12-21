@@ -38,16 +38,23 @@ class UpdateStoreProfileRequest extends FormRequest
             return [
                 'logo_image' => 'sometimes|' . FormRequestRulesConstant::ImageValidation,
                 'cover_image' => 'sometimes|' . FormRequestRulesConstant::ImageValidation,
-                'name_en' => 'sometimes|required|string|max:100',
-                'name_ar' => 'sometimes|required|string|max:100',
+                'name_en' => 'sometimes|string|max:100',
+                'name_ar' => 'sometimes|string|max:100',
                 'description_ar' => 'sometimes|nullable|string|max:2000',
                 'description_en' => 'sometimes|nullable|string|max:2000',
                 'category_id' => 'sometimes|required|integer|exists:categories,id',
+                'address_ar'            => 'sometimes|string|max:255',
+                'address_en'            => 'sometimes|string|max:255',
                 'first_phone_number' => 'sometimes|required|string|max:13',
+                'second_phone_number'   => 'sometimes|nullable|string|max:13',
                 'whatsapp_number' => 'sometimes|nullable|string|max:13',
+                'telegram_number'       => 'sometimes|nullable|string|max:13',
                 'facebook_url' => 'sometimes|nullable|url|max:255',
                 'instagram_url' => 'sometimes|nullable|url|max:255',
                 'website_url' => 'sometimes|nullable|url|max:255',
+                'delivery_type'         => ['sometimes', Rule::in(['no_delivery', 'free_delivery', 'based_on_location', 'fixed_price'])],
+                'delivery_charge'       => 'sometimes|string|max:100'
+
             ];
         }
 
